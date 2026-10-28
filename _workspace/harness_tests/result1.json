@@ -1,0 +1,7 @@
+{"planPath":"x","items":[
+ {"id":"core-buffer","wave":"W1","status":"pass","rounds":0,"changed_files":["src/core/buffer.ts"]},
+ {"id":"core-outline","wave":"W1","status":"fail","rounds":2,"verdict":{"verdict":"fail","checks":[{"criterion":"두 번 적용","passed":false,"evidence":"x"}],"issues":[{"severity":"blocker","file":"src/core/outline.ts","line":28,"problem":"스냅샷 없음","fix_hint":"복사"},{"severity":"minor","file":"src/core/outline.ts","problem":"이름","fix_hint":"h"}]}},
+ {"id":"io-png","wave":"W2","status":"pass","rounds":1},
+ {"id":"ui-shell","wave":"W2","status":"skipped","reason":"의존 항목 미통과: core-outline","rounds":0}],
+ "gates":[{"wave_id":"W1","passed":true,"issues":[],"rounds":0},{"wave_id":"W2","passed":true,"issues":[],"rounds":0}],
+ "stoppedAt":null,"contractRequests":[]}

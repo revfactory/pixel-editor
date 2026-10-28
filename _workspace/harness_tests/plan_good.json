@@ -1,0 +1,20 @@
+{
+  "plan_revision": 1,
+  "title": "샘플",
+  "contracts": ["src/core/types.ts"],
+  "features": [
+    {"id": "F-outline", "title": "외곽선", "priority": "MVP", "items": ["core-outline"]},
+    {"id": "F-export", "title": "내보내기", "priority": "MVP", "items": ["io-png"]},
+    {"id": "F-gif", "title": "GIF", "priority": "next", "items": []}
+  ],
+  "waves": [
+    {"id": "W1", "title": "core", "items": [
+      {"id": "core-buffer", "title": "버퍼", "module": "core", "owns": ["src/core/buffer.ts", "src/core/buffer.test.ts"], "depends_on": [], "spec": "s", "acceptance": ["a"], "tests": ["src/core/buffer.test.ts"]},
+      {"id": "core-outline", "title": "외곽선", "module": "core", "owns": ["src/core/outline.ts", "src/core/outline.test.ts"], "depends_on": [], "spec": "s", "acceptance": ["a"], "tests": ["src/core/outline.test.ts"]}
+    ]},
+    {"id": "W2", "title": "io", "items": [
+      {"id": "io-png", "title": "png", "module": "io", "owns": ["src/io/png.ts", "src/io/png.test.ts"], "depends_on": ["core-buffer"], "spec": "s", "acceptance": ["a"], "tests": ["src/io/png.test.ts"]},
+      {"id": "ui-shell", "title": "ui", "module": "ui", "owns": ["src/ui/shell.ts"], "depends_on": ["core-outline"], "spec": "s", "acceptance": ["a"]}
+    ]}
+  ]
+}

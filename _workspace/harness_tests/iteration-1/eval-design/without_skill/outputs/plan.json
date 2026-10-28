@@ -1,0 +1,1784 @@
+{
+  "schemaVersion": 1,
+  "project": "pixel-editor",
+  "title": "브라우저용 픽셀 에디터 MVP 작업 계획",
+  "createdAt": "2026-10-13",
+  "documents": {
+    "spec": "spec.md",
+    "architecture": "architecture.md",
+    "contracts": "types.ts (구현 저장소 경로 src/types.ts)"
+  },
+  "conventions": {
+    "contractsFile": "src/types.ts",
+    "fileOwnership": "각 항목은 files에 적힌 파일만 만들거나 고친다. 같은 웨이브 안에서 두 항목이 같은 파일을 가지지 않는다. 앞 웨이브가 만든 파일을 뒤 웨이브 항목이 files에 적어 넘겨받을 수 있다(architecture.md 10.1절).",
+    "contractChange": "웨이브 진행 중에는 src/types.ts를 고치지 않는다. 필요하면 자기 파일 안에 임시 로컬 타입을 두고 작업 보고에 계약 변경 요청을 적는다. 리드가 웨이브 사이에 반영한다(architecture.md 10.2절).",
+    "dependsOnMeaning": "dependsOn에 적은 항목은 모두 앞 웨이브에 있다. W1 이후 항목은 W0-01에 암묵적으로 의존한다.",
+    "doneDefinition": [
+      "npm run typecheck와 npm run lint가 통과한다.",
+      "항목의 테스트 파일이 모두 통과한다(npx vitest run <파일>).",
+      "모듈 파일이면 테스트 파일에 types.ts 계약 검사 한 줄이 있다(architecture.md 11.2절).",
+      "항목의 acceptanceCriteria를 모두 만족한다.",
+      "files에 없는 파일을 바꾸지 않았다."
+    ],
+    "waveExitGate": "npm run typecheck && npm run lint && npm test && npm run build (W6부터 npm run test:e2e 추가)",
+    "sizeScale": {
+      "S": "반나절 이하",
+      "M": "하루 안팎",
+      "L": "이틀 안팎"
+    }
+  },
+  "waves": [
+    {
+      "id": "W0",
+      "name": "프로젝트 초기 설정",
+      "goal": "빌드·테스트·린트 설정과 계약 파일, 테스트 도우미를 둔다. 이후 모든 항목이 이 위에서 동시에 작업한다.",
+      "items": [
+        {
+          "id": "W0-01",
+          "title": "프로젝트 초기 설정, 계약 파일 배치, 테스트 도우미",
+          "size": "M",
+          "summary": "Vite + React 18 + TypeScript 프로젝트를 만들고 의존성을 모두 설치한다(react, react-dom, gifenc / typescript, vite, @vitejs/plugin-react, vitest, jsdom, @testing-library/react, @testing-library/user-event, fake-indexeddb, @playwright/test, eslint, typescript-eslint). 설계 산출물 types.ts를 src/types.ts로 그대로 복사한다. architecture.md 3.2절 import 규칙을 eslint no-restricted-imports로 설정한다. 테스트 도우미 builders.ts를 만든다. main.tsx는 '픽셀 에디터' 제목만 그리는 임시 화면이다.",
+          "files": [
+            "package.json",
+            "package-lock.json",
+            "tsconfig.json",
+            "vite.config.ts",
+            "vitest.config.ts",
+            "playwright.config.ts",
+            "eslint.config.js",
+            ".gitignore",
+            "index.html",
+            "src/main.tsx",
+            "src/vite-env.d.ts",
+            "src/types.ts",
+            "src/types.test.ts",
+            "src/test-utils/builders.ts",
+            "src/test-utils/builders.test.ts"
+          ],
+          "dependsOn": [],
+          "contracts": ["전체 types.ts"],
+          "specRefs": ["NFR-02", "NFR-03", "NFR-07"],
+          "acceptanceCriteria": [
+            "npm 스크립트 dev, build, preview, typecheck(tsc --noEmit), lint, test(vitest run), test:e2e(perf 제외), test:perf가 있다.",
+            "npm run typecheck, npm run lint, npm test, npm run build가 모두 성공한다.",
+            "src/types.ts가 설계 산출물 types.ts와 바이트 단위로 같다.",
+            "tsconfig는 strict: true, lib에 DOM과 ES2022를 포함한다. engines.node는 '>=20'이다.",
+            "src/core 파일에 import 'react' 줄을 넣으면 npm run lint가 실패하는 것을 확인하고 되돌린다.",
+            "index.html에 architecture.md 13장의 Content-Security-Policy meta가 있다.",
+            "playwright.config.ts는 npm run dev 서버를 띄우고 Chromium 프로젝트를 기본으로, Firefox·WebKit 프로젝트를 선택 실행으로 둔다."
+          ],
+          "tests": [
+            {
+              "file": "src/types.test.ts",
+              "kind": "unit",
+              "cases": [
+                "celKey(l, f)가 'l:f' 형식이다",
+                "ok(1)과 err('not-found', '...')의 모양이 Result 타입과 같다",
+                "TOOL_IDS가 10개이고 중복이 없다",
+                "TEST_IDS.tool('pencil')이 'tool-pencil'이다"
+              ]
+            },
+            {
+              "file": "src/test-utils/builders.test.ts",
+              "kind": "unit",
+              "cases": [
+                "bufferFromRows 결과를 rowsFromBuffer로 되돌리면 같은 문자열이다",
+                "범례에 없는 문자가 있으면 throw한다",
+                "makeTestDocument({ width: 8, height: 8, layers: 2, frames: 3 })가 레이어 2개, 프레임 3개, 셀 0개 문서를 만든다",
+                "expectBuffersUnchanged가 콜백 안에서 버퍼가 바뀌면 실패한다"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W1",
+      "name": "기초 순수 모듈과 UI 화면 배치",
+      "goal": "types.ts만 보고 만들 수 있는 모듈을 동시에 만든다.",
+      "items": [
+        {
+          "id": "W1-01",
+          "title": "색 변환",
+          "size": "S",
+          "summary": "0xRRGGBBAA 정수 색의 pack/unpack, hex 변환, HSV 변환을 만든다.",
+          "files": ["src/core/color.ts", "src/core/color.test.ts"],
+          "dependsOn": ["W0-01"],
+          "contracts": ["ColorModule", "Rgba", "RgbaChannels", "Hsv"],
+          "specRefs": ["FR-COL-02"],
+          "acceptanceCriteria": [
+            "ColorModule 계약 검사를 통과한다.",
+            "0x7fffffff보다 큰 색도 항상 0 이상의 정수로 돌려준다.",
+            "알파가 0인 색은 RGB와 관계없이 0을 돌려준다.",
+            "DOM API를 쓰지 않는다."
+          ],
+          "tests": [
+            {
+              "file": "src/core/color.test.ts",
+              "kind": "unit",
+              "cases": [
+                "pack/unpack 왕복이 네 채널 모두 같다",
+                "pack(255, 0, 0, 0)이 0이다",
+                "toHex(0xff0000ff)는 '#ff0000', toHex(0xff000080)은 '#ff000080'이다",
+                "parseHex가 '#f00', 'ff0000', '#FF0000AA'를 읽는다",
+                "parseHex가 '#12', 'zzzzzz', '#1234567'에 null을 돌려준다",
+                "무작위 색 1000개의 HSV 왕복 오차가 채널당 1 이하다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W1-02",
+          "title": "픽셀 버퍼",
+          "size": "M",
+          "summary": "PixelBuffer 생성·복제·읽기·쓰기·영역 복사·합성 쓰기·비교·뒤집기·정수배 확대를 만든다.",
+          "files": ["src/core/pixel-buffer.ts", "src/core/pixel-buffer.test.ts"],
+          "dependsOn": ["W0-01"],
+          "contracts": ["PixelBufferModule", "PixelBuffer", "BlitMode", "FlipAxis", "Rect"],
+          "specRefs": ["FR-SEL-02", "FR-SEL-05", "FR-IO-03"],
+          "acceptanceCriteria": [
+            "PixelBufferModule 계약 검사를 통과한다.",
+            "copyRect, flip, scaleNearest는 입력 버퍼를 수정하지 않는다.",
+            "writeRect의 over 모드가 architecture.md 4.6절 식과 같은 값을 낸다.",
+            "512×512 fillRect가 Node에서 5ms 이내다(테스트에서 시간 기록, 실패 조건은 50ms)."
+          ],
+          "tests": [
+            {
+              "file": "src/core/pixel-buffer.test.ts",
+              "kind": "unit",
+              "cases": [
+                "createBuffer에 fill을 주면 모든 픽셀이 그 색이다",
+                "getPixel이 범위 밖에서 TRANSPARENT를 돌려준다",
+                "setPixel이 같은 값이면 false를 돌려준다",
+                "copyRect가 캔버스 밖 부분을 투명으로 채운다",
+                "writeRect replace / over / opaque-only 세 모드 결과",
+                "writeRect가 잘린 영향 영역을 돌려주고 겹치지 않으면 null",
+                "diffBounds가 같은 버퍼에 null, 다른 픽셀을 감싸는 최소 사각형을 돌려준다",
+                "flip horizontal / vertical",
+                "2×2를 scaleNearest(…, 2)하면 4×4에 2×2 블록이 생긴다",
+                "cloneBuffer 결과를 바꿔도 원본이 그대로다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W1-03",
+          "title": "뷰포트 좌표 계산",
+          "size": "S",
+          "summary": "화면 좌표와 스프라이트 좌표 변환, 커서 기준 확대, 확대 단계 이동, 화면 맞춤, 보이는 영역 계산을 만든다.",
+          "files": ["src/render/viewport.ts", "src/render/viewport.test.ts"],
+          "dependsOn": ["W0-01"],
+          "contracts": ["ViewportModule", "ViewTransform", "ZOOM_LEVELS"],
+          "specRefs": ["FR-VIEW-01", "FR-VIEW-03"],
+          "acceptanceCriteria": [
+            "ViewportModule 계약 검사를 통과한다.",
+            "zoomAt과 fitToViewport가 돌려주는 panX, panY는 항상 정수다.",
+            "DOM API를 쓰지 않는다."
+          ],
+          "tests": [
+            {
+              "file": "src/render/viewport.test.ts",
+              "kind": "unit",
+              "cases": [
+                "spriteToScreen과 screenToSprite가 서로 역함수다",
+                "screenToPixel이 음수 좌표를 내림한다(-0.5 → -1)",
+                "zoomAt 전후로 anchor 아래 스프라이트 픽셀이 같다(정수 반올림 오차 1px 이내)",
+                "stepZoom이 1에서 -1, 64에서 +1일 때 그대로다",
+                "32×32를 800×600에 맞추면 zoom 16, 가운데 정렬이다",
+                "visiblePixelRect가 화면 밖으로 나간 부분을 자른다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W1-04",
+          "title": "실행 취소 기록",
+          "size": "S",
+          "summary": "Command를 적용·기록하고 undo/redo, 단계·용량 한도 관리를 하는 순수 함수들을 만든다.",
+          "files": ["src/core/history.ts", "src/core/history.test.ts"],
+          "dependsOn": ["W0-01"],
+          "contracts": ["HistoryModule", "HistoryState", "HistoryEntry", "HistoryLimits", "Command", "CommandResult"],
+          "specRefs": ["FR-HIS-01", "FR-HIS-03"],
+          "acceptanceCriteria": [
+            "HistoryModule 계약 검사를 통과한다.",
+            "입력 history 객체를 수정하지 않는다.",
+            "noop 명령은 기록에 쌓지 않고 future도 비우지 않는다.",
+            "방금 넣은 항목 하나는 maxBytes를 넘어도 남긴다."
+          ],
+          "tests": [
+            {
+              "file": "src/core/history.test.ts",
+              "kind": "unit",
+              "cases": [
+                "execute가 past에 추가하고 future를 비운다",
+                "undo 두 번, redo 한 번 순서가 맞다(문서 name을 바꾸는 가짜 명령으로 확인)",
+                "비어 있을 때 undo와 redo가 null이다",
+                "apply가 실패하면 오류를 돌려주고 history가 그대로다",
+                "maxEntries 3에서 4번 실행하면 가장 오래된 항목이 빠진다",
+                "maxBytes를 넘으면 오래된 항목부터 빠지고 totalBytes가 맞다",
+                "undo 뒤 새 execute를 하면 redo가 null이다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W1-05",
+          "title": "ID 생성과 base64",
+          "size": "S",
+          "summary": "접두사가 붙은 무작위 ID 생성과 Uint8Array base64 인코딩·디코딩을 만든다.",
+          "files": ["src/core/ids.ts", "src/core/ids.test.ts", "src/io/base64.ts", "src/io/base64.test.ts"],
+          "dependsOn": ["W0-01"],
+          "contracts": ["IdsModule", "Base64Module", "DocumentId", "LayerId", "FrameId", "TagId"],
+          "specRefs": ["FR-IO-01"],
+          "acceptanceCriteria": [
+            "IdsModule, Base64Module 계약 검사를 통과한다.",
+            "ID 형식은 'd_', 'l_', 'f_', 't_' 접두사 + 소문자 영숫자 10자이고 ':'가 없다.",
+            "4MB 배열을 base64로 바꿔도 호출 스택 오류가 나지 않는다(청크 단위 처리)."
+          ],
+          "tests": [
+            {
+              "file": "src/core/ids.test.ts",
+              "kind": "unit",
+              "cases": [
+                "접두사와 길이 형식",
+                "1만 개를 만들어도 중복이 없다"
+              ]
+            },
+            {
+              "file": "src/io/base64.test.ts",
+              "kind": "unit",
+              "cases": [
+                "길이 0~1000 무작위 바이트 왕복",
+                "ASCII 입력 결과가 btoa와 같다",
+                "잘못된 문자가 있으면 parse-error",
+                "4MB 배열 인코딩"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W1-06",
+          "title": "UI 화면 배치와 스토어 연결",
+          "size": "M",
+          "summary": "App.tsx에 spec.md 6장의 영역 배치를 CSS grid로 만들고, 어두운 테마 변수(theme.css)와 React 스토어 연결(store-context.tsx)을 만든다. App이 import하는 패널 9개를 빈 컴포넌트로 만든다(architecture.md 10.3절).",
+          "files": [
+            "src/ui/App.tsx",
+            "src/ui/App.module.css",
+            "src/ui/App.test.tsx",
+            "src/ui/theme.css",
+            "src/ui/store-context.tsx",
+            "src/ui/store-context.test.tsx",
+            "src/ui/panels/MenuBar.tsx",
+            "src/ui/panels/ToolOptionsBar.tsx",
+            "src/ui/panels/Toolbar.tsx",
+            "src/ui/panels/CanvasView.tsx",
+            "src/ui/panels/StatusBar.tsx",
+            "src/ui/panels/PreviewPanel.tsx",
+            "src/ui/panels/PalettePanel.tsx",
+            "src/ui/panels/LayersPanel.tsx",
+            "src/ui/panels/Timeline.tsx"
+          ],
+          "dependsOn": ["W0-01"],
+          "contracts": ["StoreContextModule", "EditorStore", "EditorState"],
+          "specRefs": ["NFR-04"],
+          "acceptanceCriteria": [
+            "App은 props로 store: EditorStore를 받아 EditorStoreProvider로 감싼다.",
+            "영역마다 data-region 속성(menu, tool-options, toolbar, canvas, preview, palette, layers, timeline, status)이 있다.",
+            "1280px 너비에서 오른쪽 패널 280px, 1024px에서 240px이고 가로 스크롤이 생기지 않는다.",
+            "theme.css에 --color-bg, --color-panel, --color-text, --color-accent(#20fcf4), --color-accent-2(#bb00e1), --focus-ring 변수가 있고 글자 대비가 4.5:1 이상이다.",
+            "StoreContextModule 계약 검사를 통과한다.",
+            "패널 임시 파일은 export 이름이 파일 이름과 같고 props가 없다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/App.test.tsx",
+              "kind": "component",
+              "cases": [
+                "가짜 store로 렌더링하면 data-region 9개가 모두 있다"
+              ]
+            },
+            {
+              "file": "src/ui/store-context.test.tsx",
+              "kind": "component",
+              "cases": [
+                "useEditorSelector는 고른 값이 바뀔 때만 다시 그린다(렌더 횟수 확인)",
+                "isEqual을 넘기면 그 함수로 비교한다",
+                "useDispatch가 store.dispatch를 부른다",
+                "언마운트하면 구독을 끊는다"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W2",
+      "name": "문서 모델과 그림 알고리즘",
+      "goal": "픽셀 버퍼와 색 위에서 동작하는 순수 알고리즘과 문서 모델을 만든다.",
+      "items": [
+        {
+          "id": "W2-01",
+          "title": "래스터 알고리즘",
+          "size": "M",
+          "summary": "직선, 사각형, 타원, Shift 맞춤, 브러시 점, 대칭 복제, 픽셀 퍼펙트, 영역 채우기를 만든다.",
+          "files": ["src/core/raster.ts", "src/core/raster.test.ts"],
+          "dependsOn": ["W1-02"],
+          "contracts": ["RasterModule", "Mask", "FillOptions", "MirrorSettings"],
+          "specRefs": ["FR-TOOL-01", "FR-TOOL-02", "FR-TOOL-04", "FR-TOOL-06", "FR-TOOL-07", "FR-TOOL-08"],
+          "acceptanceCriteria": [
+            "RasterModule 계약 검사를 통과한다.",
+            "모든 점 목록에 같은 점이 두 번 들어가지 않는다.",
+            "floodFill은 재귀를 쓰지 않는다(512×512 단색 채우기에서 스택 오류 없음).",
+            "512×512 floodFill이 Node에서 50ms 이내다."
+          ],
+          "tests": [
+            {
+              "file": "src/core/raster.test.ts",
+              "kind": "unit",
+              "cases": [
+                "linePoints: 가로, 세로, 대각, 가파른 선, 끝점 순서를 바꿔도 같은 점 집합, 한 점",
+                "rectanglePoints: 3×3 테두리 8점, 채우면 9점",
+                "ellipsePoints: 1×1은 1점, 2×2는 4점, 5×5는 상하좌우 대칭, 채운 결과가 테두리를 포함",
+                "constrainEnd: 직선은 45° 단위, box는 정사각형",
+                "brushPoints: 크기 1은 1점, 2는 4점(오른쪽 아래로 치우침), 3은 가운데 기준 9점",
+                "mirrorPoints: 너비 32에서 x=0 ↔ 31, 너비 31에서 x=15는 자기 자신, 상하·양쪽 대칭, 중복 제거",
+                "pixelPerfect: [(0,0),(1,0),(1,1)] → [(0,0),(1,1)], 직선은 그대로",
+                "floodFill: 4방향과 8방향 차이(대각선으로만 이어진 영역), global 모드, 시작점이 범위 밖이면 빈 마스크, 투명 영역 채우기"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W2-02",
+          "title": "문서 모델",
+          "size": "M",
+          "summary": "문서 생성, 셀 조회·교체, 인덱스 찾기, 태그 재생 순서, 전체 재생 시간, 불변 조건 검증을 만든다.",
+          "files": ["src/core/document.ts", "src/core/document.test.ts"],
+          "dependsOn": ["W1-02", "W1-05"],
+          "contracts": ["DocumentModule", "SpriteDocument", "Layer", "Frame", "Cel", "AnimationTag", "NewDocumentOptions", "FrameSelection"],
+          "specRefs": ["FR-DOC-01", "FR-ANI-03", "FR-ANI-05"],
+          "acceptanceCriteria": [
+            "DocumentModule 계약 검사를 통과한다.",
+            "validateDocument가 architecture.md 4.3절 8가지 조건을 모두 검사한다.",
+            "withCel은 입력 문서·버퍼를 수정하지 않고, 바뀌지 않은 layers·frames·tags 배열 참조를 그대로 쓴다.",
+            "createDocument는 palette가 없으면 { name: '빈 팔레트', colors: [] }를 쓴다."
+          ],
+          "tests": [
+            {
+              "file": "src/core/document.test.ts",
+              "kind": "unit",
+              "cases": [
+                "createDocument 기본값: 레이어 '레이어 1', 프레임 1개 100ms, 셀 0개, background를 주면 셀 1개",
+                "크기가 0이나 513이면 throw",
+                "getCelBuffer가 셀이 없으면 새 투명 버퍼를 돌려주고 문서는 그대로다",
+                "withCel에 빈 버퍼나 null을 넣으면 셀이 지워진다",
+                "tagFrameIndices: forward [1,2,3], reverse [3,2,1], pingpong [1,2,3,2]",
+                "totalDurationMs: all, tag, range",
+                "validateDocument: 조건마다 위반 문서 하나씩 넣어 첫 위반을 오류로 돌려준다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W2-03",
+          "title": "레이어 합성",
+          "size": "M",
+          "summary": "보이는 레이어를 opacity를 반영해 합치는 함수, 획 미리보기용 셀 대체, 레이어 범위 합성, 어니언 스킨 이미지, 한 픽셀 색 조회를 만든다.",
+          "files": ["src/core/composite.ts", "src/core/composite.test.ts"],
+          "dependsOn": ["W1-01", "W1-02"],
+          "contracts": ["CompositeModule", "CompositeOptions", "OnionSkinSettings", "OnionSkinImage"],
+          "specRefs": ["FR-LAY-02", "FR-LAY-03", "FR-ANI-04", "FR-TOOL-05"],
+          "acceptanceCriteria": [
+            "CompositeModule 계약 검사를 통과한다.",
+            "합성 값이 architecture.md 4.6절 식과 반올림 규칙을 따른다.",
+            "어니언 스킨은 처음과 끝 프레임을 잇지 않는다.",
+            "256×256, 레이어 8개 합성이 Node에서 8ms 이내다(시간 기록, 실패 조건은 40ms)."
+          ],
+          "tests": [
+            {
+              "file": "src/core/composite.test.ts",
+              "kind": "unit",
+              "cases": [
+                "불투명 두 레이어에서 위 레이어 픽셀이 남는다",
+                "숨긴 레이어는 빠지고 includeHiddenLayers면 들어간다",
+                "opacity 0.5 합성 결과가 식으로 계산한 값과 같다",
+                "반투명 픽셀을 투명 위에 합성하면 원래 값이 그대로다",
+                "override가 해당 셀 대신 쓰인다",
+                "layerRange가 범위 밖 레이어를 뺀다",
+                "onionSkin: before 2, after 1에서 프레임과 offset, 거리마다 불투명도 절반, 색조 적용",
+                "colorAt이 합성 결과와 같다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W2-04",
+          "title": "효과 연산",
+          "size": "S",
+          "summary": "외곽선 픽셀 계산, 색 바꾸기, 색 개수 세기를 버퍼 단위로 만든다.",
+          "files": ["src/core/effects.ts", "src/core/effects.test.ts"],
+          "dependsOn": ["W1-01", "W1-02"],
+          "contracts": ["EffectsModule", "OutlineOptions", "OutlinePosition"],
+          "specRefs": ["FR-FX-01", "FR-COL-07"],
+          "acceptanceCriteria": [
+            "EffectsModule 계약 검사를 통과한다.",
+            "outline은 외곽선 픽셀만 담은 새 버퍼를 돌려주고 입력을 수정하지 않는다.",
+            "replaceColor는 바뀐 픽셀이 없으면 입력 버퍼를 그대로 돌려준다(count 0)."
+          ],
+          "tests": [
+            {
+              "file": "src/core/effects.test.ts",
+              "kind": "unit",
+              "cases": [
+                "점 하나에 바깥 4방향 외곽선은 4픽셀, 8방향은 8픽셀",
+                "안쪽 외곽선은 그림 가장자리 픽셀만 바꾼다",
+                "캔버스 가장자리에 붙은 그림에서 범위 밖 접근이 없다",
+                "bufferFromRows로 만든 캐릭터 모양의 외곽선이 기대 문자열과 같다",
+                "replaceColor가 정확히 같은 색만 바꾸고 개수를 센다",
+                "replaceColor from에 TRANSPARENT를 주면 빈 곳을 채운다",
+                "countColor가 replaceColor의 count와 같다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W2-05",
+          "title": "팔레트와 팔레트 파일 형식",
+          "size": "M",
+          "summary": "내장 팔레트 2개(spec.md 2.1절), 팔레트 편집 함수, 그림에서 색 뽑기, .gpl/.hex/.pal 읽기·쓰기를 만든다.",
+          "files": ["src/core/palette.ts", "src/core/palette.test.ts", "src/io/palette-formats.ts", "src/io/palette-formats.test.ts"],
+          "dependsOn": ["W1-01"],
+          "contracts": ["PaletteModule", "PaletteFormatsModule", "Palette", "PaletteFormat"],
+          "specRefs": ["FR-COL-03", "FR-COL-04", "FR-COL-05", "FR-COL-06"],
+          "acceptanceCriteria": [
+            "PaletteModule, PaletteFormatsModule 계약 검사를 통과한다.",
+            "BUILTIN_PALETTES[0]의 24색이 spec.md 2.1절 표와 순서·값이 같다.",
+            "팔레트 편집 함수는 같은 색을 두 번 넣지 않고 256색을 넘기지 않는다.",
+            "parsePalette 오류 메시지에 틀린 줄 번호가 들어 있다."
+          ],
+          "tests": [
+            {
+              "file": "src/core/palette.test.ts",
+              "kind": "unit",
+              "cases": [
+                "내장 팔레트 값과 순서",
+                "defaultPalette를 바꿔도 BUILTIN_PALETTES가 그대로다",
+                "addColor 중복 무시, 256색 한도",
+                "removeColorAt, moveColor, replaceColorAt(이미 있는 색으로 바꾸면 그대로)",
+                "extractColors 빈도 순서, 같은 빈도면 먼저 나온 색, 투명 제외, max",
+                "paletteFromDocument 이름이 '{문서 이름} 팔레트'"
+              ]
+            },
+            {
+              "file": "src/io/palette-formats.test.ts",
+              "kind": "unit",
+              "cases": [
+                "GIMP .gpl 예제(헤더, Name, 주석, 색 이름) 읽기",
+                ".hex 읽기('#' 있음·없음, 빈 줄)",
+                "JASC-PAL 읽기",
+                "세 형식 모두 format → parse 왕복",
+                "틀린 줄이 있으면 parse-error와 줄 번호",
+                "detectPaletteFormat: 확장자 우선, 확장자를 모르면 첫 줄로 판단"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W2-06",
+          "title": "선택 영역 연산",
+          "size": "S",
+          "summary": "두 점으로 사각형 만들기, 캔버스로 자르기, 옮기기, 점 포함 검사, 영역 픽셀 옮기기를 만든다.",
+          "files": ["src/core/selection.ts", "src/core/selection.test.ts"],
+          "dependsOn": ["W1-02"],
+          "contracts": ["SelectionModule", "SelectionState"],
+          "specRefs": ["FR-SEL-01", "FR-SEL-02"],
+          "acceptanceCriteria": [
+            "SelectionModule 계약 검사를 통과한다.",
+            "moveRegion은 입력 버퍼를 수정하지 않는다.",
+            "옮긴 영역의 투명 픽셀은 목적지 픽셀을 덮어쓰지 않는다."
+          ],
+          "tests": [
+            {
+              "file": "src/core/selection.test.ts",
+              "kind": "unit",
+              "cases": [
+                "rectFromPoints가 두 점을 포함하고 순서와 관계없이 같다",
+                "캔버스와 겹치지 않으면 null",
+                "containsPoint 경계값",
+                "moveRegion 기본 이동, 원래 영역과 겹치는 이동, 일부가 캔버스 밖으로 나가는 이동",
+                "moveRegion에서 투명 픽셀이 목적지를 덮어쓰지 않는다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W2-07",
+          "title": "스프라이트 시트 배치",
+          "size": "M",
+          "summary": "프레임 버퍼 목록을 배율에 맞춰 키워 한 장에 배치하고 Aseprite JSON Array 구조의 JSON을 만든다.",
+          "files": ["src/io/spritesheet.ts", "src/io/spritesheet.test.ts"],
+          "dependsOn": ["W1-02"],
+          "contracts": ["SpriteSheetModule", "SpriteSheetOptions", "SheetFrameInput", "SheetTagInput", "SpriteSheetJson"],
+          "specRefs": ["FR-IO-05", "FR-IO-10"],
+          "acceptanceCriteria": [
+            "SpriteSheetModule 계약 검사를 통과한다.",
+            "간격은 칸 사이에만 두고 이미지 가장자리에는 두지 않는다.",
+            "결과가 LIMITS.maxExportPixels를 넘으면 limit-exceeded를 돌려준다.",
+            "JSON 필드 이름과 구조가 architecture.md 8.2절 예시와 같다."
+          ],
+          "tests": [
+            {
+              "file": "src/io/spritesheet.test.ts",
+              "kind": "unit",
+              "cases": [
+                "32×32 4프레임, horizontal, 2배 → 256×64",
+                "vertical 배치 크기",
+                "grid에서 columns가 없으면 ceil(sqrt(5)) = 3열, 3×2 칸",
+                "padding 2를 주면 칸 사이에만 2px",
+                "frames[i].frame 위치의 픽셀이 해당 프레임 버퍼를 키운 값과 같다",
+                "duration, filename, meta.size, meta.scale('2'), frameTags",
+                "4097×4097을 넘는 결과는 limit-exceeded"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W3",
+      "name": "명령, 상태, 획 세션, 렌더러, 파일 입출력",
+      "goal": "문서를 바꾸는 명령과 편집기 상태, 그리기 중간 상태, 화면 그리기, 파일 형식을 만든다.",
+      "items": [
+        {
+          "id": "W3-01",
+          "title": "픽셀 명령",
+          "size": "L",
+          "summary": "pixelPatch, clearRect, paste, replaceColor, outline, flip, resizeCanvas 명령과 각 inverse를 만든다.",
+          "files": ["src/core/commands/pixel.ts", "src/core/commands/pixel.test.ts"],
+          "dependsOn": ["W1-02", "W2-02", "W2-04", "W2-06"],
+          "contracts": ["PixelCommandFactory", "Command", "CommandResult", "PixelPatch", "EffectScope", "OutlineDestination", "Anchor"],
+          "specRefs": ["FR-DOC-02", "FR-SEL-03", "FR-SEL-04", "FR-SEL-05", "FR-COL-07", "FR-FX-01", "FR-HIS-01", "FR-TOOL-09"],
+          "acceptanceCriteria": [
+            "PixelCommandFactory 계약 검사를 통과한다.",
+            "모든 명령에서 apply 뒤 inverse를 apply하면 처음 문서와 내용이 같다(validateDocument 통과, 셀 버퍼 값 일치).",
+            "입력 문서의 버퍼를 수정하지 않는다(expectBuffersUnchanged).",
+            "잠긴 레이어 하나를 대상으로 하면 layer-locked, 여러 셀 범위에서는 잠긴 레이어를 건너뛴다.",
+            "outline의 new-layer는 원본 레이어 바로 아래에 레이어를 넣고, inverse가 그 레이어를 지운다.",
+            "resizeCanvas는 center 기준에서 홀수 차이를 내림으로 나누고, inverse가 잘린 픽셀을 되살린다."
+          ],
+          "tests": [
+            {
+              "file": "src/core/commands/pixel.test.ts",
+              "kind": "unit",
+              "cases": [
+                "pixelPatch: 적용, inverse, before와 after가 같으면 noop",
+                "무작위 패치 200개를 적용하고 거꾸로 되돌리면 처음 문서와 같다",
+                "clearRect, paste(opaque-only)",
+                "replaceColor 범위 cel / layer / frame / document, 잠긴 레이어 건너뛰기",
+                "outline same-layer와 new-layer, 범위 cel과 layer",
+                "flip 범위 selection과 cel",
+                "resizeCanvas 기준점 9곳, 키우기와 줄이기, inverse",
+                "잠긴 레이어 대상 pixelPatch가 layer-locked"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W3-02",
+          "title": "구조 명령",
+          "size": "L",
+          "summary": "레이어·프레임·태그·팔레트·문서 이름을 바꾸는 명령과 batch를 만든다.",
+          "files": ["src/core/commands/structure.ts", "src/core/commands/structure.test.ts"],
+          "dependsOn": ["W1-02", "W2-02", "W2-03"],
+          "contracts": ["StructureCommandFactory", "Command", "LayerPatch", "TagPatch", "AnimationTag", "Palette"],
+          "specRefs": ["FR-LAY-01", "FR-LAY-02", "FR-LAY-03", "FR-LAY-04", "FR-ANI-01", "FR-ANI-02", "FR-ANI-03", "FR-COL-03", "FR-DOC-04", "FR-HIS-01"],
+          "acceptanceCriteria": [
+            "StructureCommandFactory 계약 검사를 통과한다.",
+            "모든 명령의 apply → inverse 왕복이 처음 문서와 같다.",
+            "마지막 레이어·프레임 지우기, 32번째를 넘는 레이어, 256번째를 넘는 프레임은 오류다.",
+            "removeFrame이 태그 범위를 줄이거나 태그를 지우고, inverse가 태그를 원래대로 되돌린다.",
+            "mergeLayerDown은 위 레이어 opacity를 반영해 합치고 아래 레이어 ID를 유지한다.",
+            "batch는 중간 실패 시 아무것도 적용하지 않고, inverse는 역순이다.",
+            "updateLayer의 apply와 inverse는 patch에 있는 필드만 바꾼다."
+          ],
+          "tests": [
+            {
+              "file": "src/core/commands/structure.test.ts",
+              "kind": "unit",
+              "cases": [
+                "addLayer, removeLayer(셀까지 되살림), moveLayer, updateLayer, duplicateLayer, mergeLayerDown",
+                "레이어 한도와 마지막 레이어 지우기 오류",
+                "addFrame(빈 프레임, copyFrom), removeFrame, moveFrame, setFrameDuration 범위 검사",
+                "태그 경계 프레임 삭제 시 범위 축소, 단일 프레임 태그는 삭제",
+                "addTag/updateTag/removeTag, from이 to보다 뒤면 invalid-argument",
+                "setPalette, renameDocument(공백 제거, 빈 이름 거부)",
+                "batch 원자성과 inverse 순서",
+                "updateLayer({ visible: false })를 적용한 뒤 다른 명령을 되돌려도 visible이 유지된다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W3-03",
+          "title": "편집기 상태와 스토어",
+          "size": "L",
+          "summary": "createInitialState, reduce(모든 EditorAction 처리와 normalize), createStore를 만든다.",
+          "files": [
+            "src/state/initial-state.ts",
+            "src/state/reducer.ts",
+            "src/state/store.ts",
+            "src/state/reducer.test.ts",
+            "src/state/store.test.ts"
+          ],
+          "dependsOn": ["W1-04", "W2-02", "W2-05"],
+          "contracts": ["StateModule", "EditorState", "EditorAction", "EditorStore", "Reducer", "ToolOptions", "ViewState", "UiState", "Toast"],
+          "specRefs": ["FR-HIS-01", "FR-HIS-02", "FR-TOOL-09", "FR-COL-01", "FR-VIEW-01", "FR-LAY-02"],
+          "acceptanceCriteria": [
+            "createInitialState, reduce, createStore를 묶은 StateModule 계약 검사를 통과한다.",
+            "기본 상태: 32×32 문서(defaultPalette), 도구 pencil, 브러시 1, 주 색 #0a0a0b, 보조 색 #fefefe, 어니언 스킨 꺼짐(before 1, after 1, opacity 0.35), 미리보기 배경 #091a20, zoom 8.",
+            "architecture.md 5.2절 표와 normalize 규칙을 모두 따른다.",
+            "reduce는 순수 함수다(같은 입력에 같은 출력, 입력 상태 수정 없음).",
+            "스토어는 리듀서 안에서 dispatch하면 throw하고, 예외가 나면 상태를 유지한 채 internal 알림을 추가한다."
+          ],
+          "tests": [
+            {
+              "file": "src/state/reducer.test.ts",
+              "kind": "unit",
+              "cases": [
+                "doc/execute 성공 시 revision + 1, history에 항목 추가",
+                "doc/execute 실패 시 문서 유지, error 알림 추가",
+                "record: false면 history는 그대로이고 revision은 증가",
+                "history/undo, history/redo와 빈 기록에서의 동작",
+                "활성 레이어를 지우면 같은 위치 레이어가 활성이 된다",
+                "프레임을 지우면 activeFrameIndex가 범위 안으로 들어온다",
+                "캔버스를 줄이면 선택 영역이 잘리거나 풀린다",
+                "doc/load: 기록·선택 초기화, source autosave면 savedRevision -1",
+                "알림은 최근 3개만 남는다",
+                "tool/options의 brushSize가 1~8로 잘린다",
+                "view/update의 zoom이 가장 가까운 ZOOM_LEVELS 값으로 맞춰진다"
+              ]
+            },
+            {
+              "file": "src/state/store.test.ts",
+              "kind": "unit",
+              "cases": [
+                "subscribe와 구독 해제",
+                "상태가 같으면 구독자를 부르지 않는다",
+                "리듀서 안 dispatch는 throw",
+                "명령 apply가 throw하면 상태 유지와 internal 알림"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W3-04",
+          "title": "획 세션, 브러시 경로, 도구 테스트 도우미",
+          "size": "M",
+          "summary": "StrokeSession(작업용 사본에 그리고 바뀐 최소 영역을 PixelPatch로 돌려줌), 브러시·대칭 경로 펼치기, W4 도구 테스트용 가짜 ToolContext를 만든다.",
+          "files": [
+            "src/tools/stroke-session.ts",
+            "src/tools/stroke-session.test.ts",
+            "src/tools/brush.ts",
+            "src/tools/brush.test.ts",
+            "src/test-utils/fake-tool-context.ts",
+            "src/test-utils/fake-tool-context.test.ts"
+          ],
+          "dependsOn": ["W1-02", "W2-01", "W2-02", "W2-03"],
+          "contracts": ["StrokeSessionModule", "StrokeSession", "BrushModule", "BrushPathOptions", "ToolContext", "PixelPatch"],
+          "specRefs": ["FR-TOOL-01", "FR-TOOL-08", "FR-TOOL-11", "FR-HIS-02"],
+          "acceptanceCriteria": [
+            "StrokeSessionModule, BrushModule 계약 검사를 통과한다.",
+            "세션은 원본 버퍼를 절대 수정하지 않는다.",
+            "finish는 원본과 다른 픽셀을 감싸는 최소 사각형만 패치로 돌려주고, 바뀐 것이 없으면 null이다.",
+            "createFakeToolContext(state)는 실제 StrokeSession을 쓰고, commitStroke한 패치를 내부 문서에 반영해 getState()에 보여 주며, dispatch한 액션·오버레이·커밋 라벨을 배열로 기록한다."
+          ],
+          "tests": [
+            {
+              "file": "src/tools/stroke-session.test.ts",
+              "kind": "unit",
+              "cases": [
+                "plot이 캔버스 밖 점을 무시한다",
+                "dirtyRect가 찍은 점을 모두 감싼다",
+                "resetToOriginal 후 scratch가 원본과 같다",
+                "원본과 같은 색으로만 찍으면 finish가 null",
+                "finish의 before/after 크기가 rect와 같고 값이 맞다",
+                "writeBuffer, clearRect"
+              ]
+            },
+            {
+              "file": "src/tools/brush.test.ts",
+              "kind": "unit",
+              "cases": [
+                "크기 2 브러시 + 좌우 대칭 결과 점 집합",
+                "경로의 겹치는 점 중복 제거",
+                "캔버스 밖 점 제거"
+              ]
+            },
+            {
+              "file": "src/test-utils/fake-tool-context.test.ts",
+              "kind": "unit",
+              "cases": [
+                "beginStroke → plot → commitStroke 후 getState().doc의 셀에 반영",
+                "잠긴 레이어면 beginStroke가 null",
+                "dispatch 기록과 setOverlay 기록"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W3-05",
+          "title": "렌더링 계획, 합성 캐시, 캔버스 렌더러",
+          "size": "L",
+          "summary": "RenderScene을 RenderOp 목록으로 바꾸는 순수 함수, 활성 레이어 위·아래를 캐시하는 FrameCompositor, RenderOp를 Canvas 2D로 그리는 렌더러를 만든다.",
+          "files": [
+            "src/render/render-plan.ts",
+            "src/render/render-plan.test.ts",
+            "src/render/frame-compositor.ts",
+            "src/render/frame-compositor.test.ts",
+            "src/render/renderer.ts"
+          ],
+          "dependsOn": ["W1-01", "W1-03", "W2-02", "W2-03"],
+          "contracts": ["RenderModule", "RenderScene", "RenderOp", "RenderFrameInput", "FrameCompositor", "CanvasRenderer", "RenderStats"],
+          "specRefs": ["FR-VIEW-04", "FR-VIEW-05", "FR-TOOL-08", "FR-TOOL-11", "FR-SEL-01", "FR-ANI-04", "NFR-01"],
+          "acceptanceCriteria": [
+            "{ buildRenderPlan, createFrameCompositor, createRenderer }가 RenderModule 계약 검사를 통과한다.",
+            "RenderOp 순서가 architecture.md 7.1절과 같다.",
+            "획을 그리는 동안 compose를 반복 호출하면 아래·위 합성 결과는 캐시를 쓴다(stats.hits 증가).",
+            "renderer는 imageSmoothingEnabled = false, devicePixelRatio 반영, WeakMap 보조 캔버스 재사용을 한다. 실제 화면 확인은 W7-01·W7-02에서 한다.",
+            "render-plan.ts와 frame-compositor.ts는 DOM API를 쓰지 않는다."
+          ],
+          "tests": [
+            {
+              "file": "src/render/render-plan.test.ts",
+              "kind": "unit",
+              "cases": [
+                "기본 장면의 op 순서: clear, checkerboard, image",
+                "zoom 6에서는 픽셀 격자가 없고 zoom 8에서는 있다",
+                "image dest = (panX, panY, width × zoom, height × zoom)",
+                "어니언 스킨 이미지가 현재 프레임 이미지보다 앞에 온다",
+                "선택 영역은 dashed rect-outline",
+                "브러시 커서 점이 화면 사각형으로 바뀐다",
+                "대칭이 켜져 있으면 기준선 fill-rects가 있다"
+              ]
+            },
+            {
+              "file": "src/render/frame-compositor.test.ts",
+              "kind": "unit",
+              "cases": [
+                "같은 상태로 두 번 compose하면 두 번째는 캐시 적중",
+                "문서가 바뀌면 다시 합성",
+                "획 세션이 있으면 결과가 compositeFrame(override)와 같다",
+                "획 중 반복 호출에서 아래·위 합성은 다시 하지 않는다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W3-06",
+          "title": "프로젝트 파일 저장·읽기",
+          "size": "M",
+          "summary": "SpriteDocument와 .pixel.json(ProjectFileV1) 사이의 변환을 만든다. 셀은 deflate 압축 후 base64로 저장한다.",
+          "files": ["src/io/project-file.ts", "src/io/project-file.test.ts"],
+          "dependsOn": ["W1-01", "W1-05", "W2-02"],
+          "contracts": ["ProjectFileModule", "ProjectFileV1", "CelEncoding", "PROJECT_FILE_EXTENSION"],
+          "specRefs": ["FR-IO-01", "FR-IO-02", "NFR-05"],
+          "acceptanceCriteria": [
+            "ProjectFileModule 계약 검사를 통과한다.",
+            "serializeProject가 updatedAt을 저장 시각으로 바꾼다.",
+            "parseProject가 rgba8-base64와 rgba8-deflate-base64를 모두 읽는다.",
+            "architecture.md 8.1절의 읽기 순서와 오류 코드를 따른다.",
+            "64×64, 레이어 8개, 프레임 16개 표본 문서의 저장 파일이 200KB 이하다."
+          ],
+          "tests": [
+            {
+              "file": "src/io/project-file.test.ts",
+              "kind": "unit",
+              "cases": [
+                "레이어 3개 × 프레임 4개 + 태그 2개 문서 왕복 후 셀 버퍼 값과 메타데이터가 같다",
+                "압축하지 않은 rgba8-base64 고정 파일 읽기",
+                "JSON 문법 오류 → parse-error",
+                "format이 다르면 unsupported-format, formatVersion 2면 version-mismatch",
+                "셀 데이터 길이가 틀리면 parse-error(몇 번째 셀인지 메시지에 포함)",
+                "불변 조건 위반 문서 → validateDocument 오류",
+                "표본 문서 파일 크기 200KB 이하"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W3-07",
+          "title": "PNG 인코더, 이미지 디코더, GIF, 내려받기",
+          "size": "M",
+          "summary": "자체 PNG 인코더(CompressionStream + CRC32), 브라우저 이미지 디코더, gifenc를 쓰는 GIF 인코더, Blob 내려받기를 만든다.",
+          "files": [
+            "src/io/png-encoder.ts",
+            "src/io/png-encoder.test.ts",
+            "src/io/image-codec.ts",
+            "src/io/gif.ts",
+            "src/io/gif.test.ts",
+            "src/io/download.ts",
+            "src/io/download.test.ts"
+          ],
+          "dependsOn": ["W1-01", "W1-02"],
+          "contracts": ["ImageCodecModule", "GifModule", "GifOptions", "GifFrameInput", "DownloadModule"],
+          "specRefs": ["FR-IO-03", "FR-IO-06", "FR-IO-07", "NFR-06"],
+          "acceptanceCriteria": [
+            "ImageCodecModule, GifModule, DownloadModule 계약 검사를 통과한다.",
+            "encodePng 결과를 Node zlib로 풀면 입력 픽셀(반투명 포함)과 정확히 같다.",
+            "decodeImage는 premultiplyAlpha: 'none', colorSpaceConversion: 'none'으로 읽는다(동작 확인은 W7-01 S4).",
+            "GIF는 architecture.md 8.3절 규칙(투명 0번, 255색 초과 시 경고, 지연 시간, NETSCAPE2.0)을 따른다.",
+            "downloadBlob은 파일 이름을 architecture.md 8.6절 규칙으로 정리하고 1초 뒤 URL을 해제한다."
+          ],
+          "tests": [
+            {
+              "file": "src/io/png-encoder.test.ts",
+              "kind": "unit",
+              "cases": [
+                "PNG 시그니처 8바이트",
+                "IHDR 너비·높이·비트 깊이 8·색 형식 6",
+                "모든 청크 CRC가 맞다",
+                "IDAT를 inflateSync로 풀면 줄마다 필터 0 + 입력 바이트",
+                "반투명 픽셀 값이 그대로 남는다"
+              ]
+            },
+            {
+              "file": "src/io/gif.test.ts",
+              "kind": "unit",
+              "cases": [
+                "헤더 'GIF89a'와 논리 화면 크기 = 원본 × 배율",
+                "loop true면 NETSCAPE2.0 확장이 있고 false면 없다",
+                "그래픽 제어 확장 개수가 프레임 수와 같다",
+                "100ms → 10cs, 15ms → 2cs",
+                "투명 픽셀이 있으면 투명 플래그가 켜진다",
+                "300색 프레임은 warnings가 1개 이상"
+              ]
+            },
+            {
+              "file": "src/io/download.test.ts",
+              "kind": "component",
+              "cases": [
+                "a 요소의 download 속성이 정리된 파일 이름이다('a/b?.png' → 'a_b_.png', 빈 이름 → 'sprite')",
+                "가짜 타이머 1초 뒤 revokeObjectURL 호출"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W3-08",
+          "title": "자동 저장소",
+          "size": "S",
+          "summary": "IndexedDB에 문서 하나를 저장·읽기·삭제하는 AutosaveStore를 만든다.",
+          "files": ["src/io/autosave.ts", "src/io/autosave.test.ts"],
+          "dependsOn": ["W2-02"],
+          "contracts": ["AutosaveModule", "AutosaveStore", "AutosaveRecord"],
+          "specRefs": ["FR-IO-08"],
+          "acceptanceCriteria": [
+            "AutosaveModule 계약 검사를 통과한다.",
+            "데이터베이스 이름 기본값 'pixel-editor', 객체 저장소 'autosave', 키 'current'.",
+            "loadLatest는 저장본이 validateDocument를 통과하지 못하면 parse-error를 돌려준다.",
+            "QuotaExceededError를 quota-exceeded로 바꾼다."
+          ],
+          "tests": [
+            {
+              "file": "src/io/autosave.test.ts",
+              "kind": "unit",
+              "cases": [
+                "fake-indexeddb에서 save → loadLatest 왕복(버퍼 값 포함)",
+                "빈 저장소에서 loadLatest가 null",
+                "clear 뒤 null",
+                "손상된 저장본 → parse-error",
+                "put이 QuotaExceededError를 던지면 quota-exceeded"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W4",
+      "name": "도구, 입출력 서비스, 패널, 대화상자",
+      "goal": "W3까지의 모듈을 써서 도구 10개 중 9개 동작과 사용자 화면 대부분을 만든다. 각 패널은 독립 파일이라 동시에 만든다.",
+      "items": [
+        {
+          "id": "W4-01",
+          "title": "연필, 지우개, 채우기, 스포이트 도구",
+          "size": "M",
+          "summary": "architecture.md 6.3절 표대로 그리기 도구 4개를 만든다. 픽셀 퍼펙트는 6.3절의 다시 찍기 방식으로 처리한다.",
+          "files": [
+            "src/tools/pencil.ts",
+            "src/tools/pencil.test.ts",
+            "src/tools/eraser.ts",
+            "src/tools/eraser.test.ts",
+            "src/tools/fill.ts",
+            "src/tools/fill.test.ts",
+            "src/tools/eyedropper.ts",
+            "src/tools/eyedropper.test.ts"
+          ],
+          "dependsOn": ["W2-01", "W3-03", "W3-04"],
+          "contracts": ["Tool", "ToolFactory", "ToolContext", "ToolPointerEvent", "ToolOverlay"],
+          "specRefs": ["FR-TOOL-01", "FR-TOOL-02", "FR-TOOL-03", "FR-TOOL-04", "FR-TOOL-05", "FR-TOOL-08", "FR-TOOL-10", "FR-TOOL-11"],
+          "acceptanceCriteria": [
+            "각 파일이 createPencilTool, createEraserTool, createFillTool, createEyedropperTool(ToolFactory)을 export한다.",
+            "획 하나는 commitStroke를 정확히 한 번 부른다. 기록 이름은 '연필', '지우개', '채우기'다.",
+            "onCancel은 cancelStroke를 부르고 커밋하지 않는다.",
+            "onHover는 brush-cursor 오버레이를 설정하고, 캔버스를 벗어나면(null) 오버레이를 지운다."
+          ],
+          "tests": [
+            {
+              "file": "src/tools/pencil.test.ts",
+              "kind": "unit",
+              "cases": [
+                "클릭 한 번에 주 색 1픽셀",
+                "오른쪽 버튼은 보조 색",
+                "(0,0)에서 (10,0)으로 한 번에 이동해도 11픽셀이 이어진다",
+                "픽셀 퍼펙트 켜짐: (0,0)→(1,0)→(1,1)에서 (1,0)이 원래 색으로 남는다",
+                "브러시 3, 좌우 대칭",
+                "잠긴 레이어에서는 커밋이 없다",
+                "Esc(onCancel) 뒤 커밋이 없다"
+              ]
+            },
+            {
+              "file": "src/tools/eraser.test.ts",
+              "kind": "unit",
+              "cases": ["왼쪽·오른쪽 버튼 모두 투명으로 지운다", "브러시 크기 적용"]
+            },
+            {
+              "file": "src/tools/fill.test.ts",
+              "kind": "unit",
+              "cases": ["contiguous 4방향과 8방향", "global 모드", "좌우 대칭이면 대칭 위치에서도 채운다", "이미 같은 색이면 커밋하지 않는다"]
+            },
+            {
+              "file": "src/tools/eyedropper.test.ts",
+              "kind": "unit",
+              "cases": ["composite에서 고른 색이 주 색", "오른쪽 버튼은 보조 색", "eyedropperSource layer면 현재 레이어 색", "투명한 곳은 TRANSPARENT"]
+            }
+          ]
+        },
+        {
+          "id": "W4-02",
+          "title": "직선, 사각형, 타원 도구",
+          "size": "M",
+          "summary": "끄는 동안 resetToOriginal 후 다시 그리는 도형 도구 3개를 한 파일에 만든다.",
+          "files": ["src/tools/shapes.ts", "src/tools/shapes.test.ts"],
+          "dependsOn": ["W2-01", "W3-03", "W3-04"],
+          "contracts": ["Tool", "ToolFactory", "ToolContext"],
+          "specRefs": ["FR-TOOL-06", "FR-TOOL-07", "FR-TOOL-08"],
+          "acceptanceCriteria": [
+            "createLineTool, createRectangleTool, createEllipseTool을 export한다.",
+            "끄는 동안 이전 미리보기는 남지 않고 마지막 도형만 남는다.",
+            "Shift는 constrainEnd로 맞춘다. shapeFilled, brushSize, mirror 옵션을 따른다.",
+            "기록 이름은 '직선', '사각형', '타원'이다."
+          ],
+          "tests": [
+            {
+              "file": "src/tools/shapes.test.ts",
+              "kind": "unit",
+              "cases": [
+                "직선을 끄는 도중 끝점을 바꾸면 이전 선이 지워진다",
+                "Shift 직선이 45°로 맞춰진다",
+                "사각형 테두리와 채움",
+                "Shift 타원이 원이 된다",
+                "브러시 2로 그린 사각형 테두리 두께",
+                "상하 대칭 적용",
+                "끌기 한 번에 커밋 한 번, onCancel이면 커밋 없음"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W4-03",
+          "title": "사각 선택, 이동, 화면 이동 도구",
+          "size": "M",
+          "summary": "선택 사각형 만들기, 선택 영역(없으면 레이어 전체) 픽셀 옮기기, pan 바꾸기 도구를 만든다.",
+          "files": [
+            "src/tools/select-rect.ts",
+            "src/tools/select-rect.test.ts",
+            "src/tools/move.ts",
+            "src/tools/move.test.ts",
+            "src/tools/pan.ts",
+            "src/tools/pan.test.ts"
+          ],
+          "dependsOn": ["W1-03", "W2-06", "W3-03", "W3-04"],
+          "contracts": ["Tool", "ToolFactory", "ToolContext", "SelectionState"],
+          "specRefs": ["FR-SEL-01", "FR-SEL-02", "FR-VIEW-02"],
+          "acceptanceCriteria": [
+            "createSelectRectTool, createMoveTool, createPanTool을 export한다.",
+            "선택 도구는 끄는 동안 selection-draft 오버레이를, 뗄 때 selection/set을 보낸다. 끌지 않은 클릭은 선택을 푼다.",
+            "이동 도구는 끌기 한 번에 커밋 한 번('이동')을 하고, 선택 영역도 같은 만큼 옮긴다.",
+            "화면 이동 도구는 화면 좌표 차이만큼 view/update를 보내고 커서는 grab / grabbing이다."
+          ],
+          "tests": [
+            {
+              "file": "src/tools/select-rect.test.ts",
+              "kind": "unit",
+              "cases": ["끌기로 선택 영역 생성", "클릭만 하면 selection/set null", "캔버스 밖까지 끌면 잘린 사각형"]
+            },
+            {
+              "file": "src/tools/move.test.ts",
+              "kind": "unit",
+              "cases": ["선택 영역 픽셀과 선택 사각형이 함께 옮겨진다", "선택이 없으면 레이어 전체가 옮겨진다", "투명 픽셀이 목적지를 덮어쓰지 않는다", "잠긴 레이어면 커밋 없음"]
+            },
+            {
+              "file": "src/tools/pan.test.ts",
+              "kind": "unit",
+              "cases": ["끈 거리만큼 panX, panY가 바뀐다", "커서 값"]
+            }
+          ]
+        },
+        {
+          "id": "W4-04",
+          "title": "내보내기·가져오기 서비스",
+          "size": "L",
+          "summary": "ExportRequest 6종을 파일(Blob)로 만들고, ImportRequest 4종을 문서·레이어 이미지·팔레트로 바꾼다. 시트 나누기(sliceImage)를 만든다.",
+          "files": [
+            "src/io/export-service.ts",
+            "src/io/export-service.test.ts",
+            "src/io/import-service.ts",
+            "src/io/import-service.test.ts"
+          ],
+          "dependsOn": ["W1-02", "W2-02", "W2-03", "W2-05", "W2-07", "W3-06", "W3-07"],
+          "contracts": ["ExportServiceModule", "ExportRequest", "ExportArtifact", "ImportServiceModule", "ImportRequest", "ImportOutcome", "SliceOptions"],
+          "specRefs": ["FR-IO-01", "FR-IO-02", "FR-IO-03", "FR-IO-04", "FR-IO-05", "FR-IO-06", "FR-IO-07", "FR-IO-10", "FR-COL-05", "FR-DOC-04"],
+          "acceptanceCriteria": [
+            "ExportServiceModule, ImportServiceModule 계약 검사를 통과한다.",
+            "파일 이름은 문서 이름을 쓰고 확장자는 .png, .json, .gif, .pixel.json, .gpl/.hex/.pal이다.",
+            "png-icon은 maxExportScale을 적용하지 않고 targetSize 안의 가장 큰 정수배를 고른다.",
+            "태그 하나를 시트로 내보내면 frameTags 인덱스를 내보낸 프레임 기준으로 다시 계산한다(architecture.md 8.2절).",
+            "가져오기에서 한 변이 512를 넘는 이미지는 slice 없이 새 문서로 열 수 없고(limit-exceeded), 8192를 넘으면 읽지 않는다.",
+            "decodeImage는 테스트에서 vi.mock으로 바꿔 Node에서 돌린다."
+          ],
+          "tests": [
+            {
+              "file": "src/io/export-service.test.ts",
+              "kind": "unit",
+              "cases": [
+                "png-frame 3배 결과 IHDR 크기",
+                "png-icon: 32×32 → 1024 (32배), 30×30 → 1020 블록에 사방 2px, background 채움, 그림이 targetSize보다 크면 out-of-range",
+                "png-sheet + includeJson: 산출물 2개, JSON meta.image가 PNG 파일 이름과 같다",
+                "태그 선택 시 프레임 수와 frameTags 인덱스",
+                "gif 산출물 mimeType image/gif",
+                "project 산출물을 parseProject로 다시 읽으면 같은 문서",
+                "palette gpl/hex/pal 확장자",
+                "한도 초과는 limit-exceeded 그대로 전달",
+                "파일 이름 정리 규칙"
+              ]
+            },
+            {
+              "file": "src/io/import-service.test.ts",
+              "kind": "unit",
+              "cases": [
+                "sliceImage: 256×32를 32×32로 나누면 8칸, offset·spacing 적용, skipEmpty",
+                "image-as-document + slice → 프레임 8개 문서, 이름 적용, defaultPalette",
+                "600×600 이미지를 slice 없이 열면 limit-exceeded",
+                "image-as-layer는 docSize로 자른 버퍼",
+                "palette 가져오기는 형식을 감지해 읽는다",
+                "project 가져오기 오류가 그대로 전달된다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W4-05",
+          "title": "팔레트 패널과 색 선택기",
+          "size": "M",
+          "summary": "주·보조 색 견본, HSV 색 선택기, 알파 막대, hex 입력, 팔레트 칸 목록(선택·추가·삭제·순서·수정), 내장 팔레트 고르기, 그림에서 팔레트 만들기 버튼을 만든다.",
+          "files": [
+            "src/ui/panels/PalettePanel.tsx",
+            "src/ui/panels/PalettePanel.module.css",
+            "src/ui/panels/PalettePanel.test.tsx",
+            "src/ui/panels/ColorPicker.tsx",
+            "src/ui/panels/ColorPicker.module.css",
+            "src/ui/panels/ColorPicker.test.tsx"
+          ],
+          "dependsOn": ["W1-01", "W1-06", "W2-05", "W3-02", "W3-03"],
+          "contracts": ["StoreContextModule", "StructureCommandFactory", "PaletteModule", "ColorModule", "TEST_IDS"],
+          "specRefs": ["FR-COL-01", "FR-COL-02", "FR-COL-03", "FR-COL-04", "FR-COL-06"],
+          "acceptanceCriteria": [
+            "팔레트 변경은 setPalette 명령으로 실행되어 실행 취소할 수 있다.",
+            "현재 주 색과 같은 팔레트 칸에 강조 테두리가 있다.",
+            "잘못된 hex는 입력 칸에 aria-invalid를 붙이고 색을 바꾸지 않는다.",
+            "TEST_IDS의 primaryColor, secondaryColor, hexInput, paletteSwatch(i), paletteAdd를 붙인다.",
+            "팔레트 칸은 방향키로 이동하고 Enter로 주 색을 고를 수 있다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/panels/PalettePanel.test.tsx",
+              "kind": "component",
+              "cases": [
+                "칸 왼쪽 클릭 → 주 색, 오른쪽 클릭 → 보조 색",
+                "추가 버튼 → 주 색이 팔레트 끝에 추가되고 undo로 사라진다",
+                "삭제, 이미 있는 색 추가 무시",
+                "내장 팔레트 '회색 8단계' 선택",
+                "그림에서 팔레트 만들기"
+              ]
+            },
+            {
+              "file": "src/ui/panels/ColorPicker.test.tsx",
+              "kind": "component",
+              "cases": [
+                "hex '#c01818' 입력 후 Enter → 주 색 0xc01818ff",
+                "잘못된 hex → aria-invalid, 색 그대로",
+                "채도·명도 사각형 포인터 이벤트로 색이 바뀐다",
+                "알파 막대",
+                "교체 버튼이 color/swap을 보낸다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W4-06",
+          "title": "레이어 패널",
+          "size": "M",
+          "summary": "레이어 목록(위 레이어가 위), 활성 선택, 추가·삭제·복제·합치기, 이름 바꾸기, 위·아래 버튼과 끌기 순서 바꾸기, 보이기·잠금, 불투명도 슬라이더를 만든다.",
+          "files": [
+            "src/ui/panels/LayersPanel.tsx",
+            "src/ui/panels/LayersPanel.module.css",
+            "src/ui/panels/LayersPanel.test.tsx"
+          ],
+          "dependsOn": ["W1-05", "W1-06", "W3-02", "W3-03"],
+          "contracts": ["StoreContextModule", "StructureCommandFactory", "IdsModule", "TEST_IDS"],
+          "specRefs": ["FR-LAY-01", "FR-LAY-02", "FR-LAY-03", "FR-LAY-04"],
+          "acceptanceCriteria": [
+            "보이기·잠금은 record: false로 실행해 실행 취소 기록에 남지 않는다.",
+            "불투명도는 끄는 동안 미리 보여 주고 뗄 때 updateLayer 한 번만 기록한다.",
+            "새 레이어 이름 규칙 '레이어 N'(기존 최대 번호 + 1).",
+            "레이어가 1개면 삭제·합치기 버튼, 32개면 추가·복제 버튼이 꺼진다.",
+            "layerRow(i), layerVisible(i), layerLock(i)의 i는 doc.layers 인덱스다(architecture.md 11.4절)."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/panels/LayersPanel.test.tsx",
+              "kind": "component",
+              "cases": [
+                "레이어 3개가 위에서부터 2, 1, 0 순서로 보인다",
+                "행 클릭 → layer/activate",
+                "추가 → 활성 레이어 바로 위에 '레이어 4'",
+                "보이기 토글 후 undo해도 visible이 그대로다",
+                "두 번 클릭 → 이름 입력, Enter 확정, Esc 취소",
+                "위·아래 버튼 순서 변경",
+                "불투명도 슬라이더를 끈 뒤 history 항목이 1개 늘어난다",
+                "레이어 1개일 때 삭제 버튼 disabled"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W4-07",
+          "title": "타임라인",
+          "size": "L",
+          "summary": "프레임 칸(작은 미리보기 그림), 활성 프레임 선택, 추가·복제·삭제·순서 바꾸기, 프레임 시간 입력과 '모든 프레임에 적용', 태그 줄과 태그 편집, 어니언 스킨 설정, 재생·이전·다음 버튼을 만든다.",
+          "files": [
+            "src/ui/panels/Timeline.tsx",
+            "src/ui/panels/Timeline.module.css",
+            "src/ui/panels/Timeline.test.tsx"
+          ],
+          "dependsOn": ["W1-05", "W1-06", "W2-03", "W3-02", "W3-03"],
+          "contracts": ["StoreContextModule", "StructureCommandFactory", "CompositeModule", "OnionSkinSettings", "PlaybackState", "TEST_IDS"],
+          "specRefs": ["FR-ANI-01", "FR-ANI-02", "FR-ANI-03", "FR-ANI-04", "FR-ANI-05", "FR-ANI-06"],
+          "acceptanceCriteria": [
+            "프레임 미리보기 그림은 doc.cels 참조와 프레임 인덱스로 캐시하고, 화면에 보이는 칸만 그린다.",
+            "프레임 시간 입력은 Enter나 포커스 이동 때 확정하고, 범위를 벗어나면 원래 값으로 돌린다.",
+            "태그 추가는 현재 프레임 하나 구간으로 만들고, 태그 편집 칸에서 이름·시작·끝 프레임 번호·방향·색을 바꾼다.",
+            "마지막 프레임 하나면 삭제 버튼이 꺼진다.",
+            "TEST_IDS의 frameCell(i), frameAdd, frameDuplicate, frameRemove, frameDuration, playToggle, onionToggle, tagRow(i)를 붙인다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/panels/Timeline.test.tsx",
+              "kind": "component",
+              "cases": [
+                "프레임 칸 수가 doc.frames 길이와 같다",
+                "칸 클릭 → frame/activate",
+                "복제 → 현재 프레임 바로 뒤에 같은 그림의 프레임",
+                "시간 입력 120 → setFrameDuration, 5 → 원래 값",
+                "'모든 프레임에 적용'",
+                "태그 추가 후 방향을 pingpong으로 바꾸기",
+                "어니언 스킨 토글과 before/after 값",
+                "재생 버튼 → playback/update playing true",
+                "앞·뒤 버튼으로 프레임 순서 변경"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W4-08",
+          "title": "미리보기 패널과 재생 계산",
+          "size": "M",
+          "summary": "미리보기 캔버스(배율 1~8, 배경 체크무늬·단색), 재생 루프, 프레임 순서와 시간 계산 순수 함수(playback-clock.ts)를 만든다.",
+          "files": [
+            "src/ui/panels/PreviewPanel.tsx",
+            "src/ui/panels/PreviewPanel.module.css",
+            "src/ui/panels/PreviewPanel.test.tsx",
+            "src/ui/panels/playback-clock.ts",
+            "src/ui/panels/playback-clock.test.ts"
+          ],
+          "dependsOn": ["W1-06", "W2-02", "W2-03", "W3-03"],
+          "contracts": ["StoreContextModule", "CompositeModule", "DocumentModule", "PreviewState", "PlaybackState", "TEST_IDS"],
+          "specRefs": ["FR-PRV-01", "FR-PRV-02", "FR-ANI-05"],
+          "acceptanceCriteria": [
+            "playback-clock은 (프레임 순서, 프레임 시간, 경과 시간, loop)에서 현재 프레임과 종료 여부를 계산하는 순수 함수다.",
+            "재생은 requestAnimationFrame으로 돌고 activeFrameIndex를 바꾸지 않는다.",
+            "loop가 false면 마지막 프레임에서 멈추고 playback/update playing false를 보낸다.",
+            "캔버스 getContext가 null(jsdom)이어도 오류 없이 렌더링한다.",
+            "배경 프리셋 #091a20, #000000, #ffffff, #bb00e1과 직접 고르기, 체크무늬를 제공한다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/panels/playback-clock.test.ts",
+              "kind": "unit",
+              "cases": [
+                "프레임 시간 [100, 200, 100]에서 경과 250ms → 두 번째 프레임",
+                "loop true면 400ms 뒤 처음으로",
+                "loop false면 끝 프레임에서 finished true",
+                "pingpong 순서 [0,1,2,1] 재생"
+              ]
+            },
+            {
+              "file": "src/ui/panels/PreviewPanel.test.tsx",
+              "kind": "component",
+              "cases": [
+                "previewCanvas, previewBackground testid가 있다",
+                "배경 프리셋 선택 → preview/update",
+                "배율 변경 → preview/update scale",
+                "가짜 rAF로 재생하면 프레임이 바뀌고 activeFrameIndex는 그대로다"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W4-09",
+          "title": "공통 대화상자와 편집 대화상자 4종",
+          "size": "L",
+          "summary": "공통 Dialog(포커스를 대화상자 안에 유지, Esc 닫기, 확인·취소), 새 스프라이트, 캔버스 크기, 외곽선 만들기, 색 바꾸기 대화상자를 만든다.",
+          "files": [
+            "src/ui/dialogs/Dialog.tsx",
+            "src/ui/dialogs/Dialog.module.css",
+            "src/ui/dialogs/Dialog.test.tsx",
+            "src/ui/dialogs/NewSpriteDialog.tsx",
+            "src/ui/dialogs/NewSpriteDialog.test.tsx",
+            "src/ui/dialogs/CanvasSizeDialog.tsx",
+            "src/ui/dialogs/CanvasSizeDialog.test.tsx",
+            "src/ui/dialogs/OutlineDialog.tsx",
+            "src/ui/dialogs/OutlineDialog.test.tsx",
+            "src/ui/dialogs/ReplaceColorDialog.tsx",
+            "src/ui/dialogs/ReplaceColorDialog.test.tsx"
+          ],
+          "dependsOn": ["W1-05", "W1-06", "W2-02", "W2-04", "W2-05", "W3-01", "W3-02", "W3-03"],
+          "contracts": ["PixelCommandFactory", "StructureCommandFactory", "DocumentModule", "EffectsModule", "PaletteModule", "DialogId", "TEST_IDS"],
+          "specRefs": ["FR-DOC-01", "FR-DOC-02", "FR-DOC-03", "FR-FX-01", "FR-COL-07", "FR-HIS-02", "NFR-04"],
+          "acceptanceCriteria": [
+            "Dialog는 role='dialog', aria-modal, 제목 연결, 열릴 때 첫 입력 칸 포커스, 닫힐 때 원래 포커스 복귀, data-testid=dialog-{id}를 가진다.",
+            "새 스프라이트: 프리셋 6개, 1~512 검증, 저장하지 않은 변경이 있으면 확인 문구를 먼저 보여 주고, 확인 시 doc/load(source 'new', defaultPalette).",
+            "캔버스 크기: 기준점 9개 버튼, 확인 시 resizeCanvas.",
+            "외곽선: 색(기본 #20fcf4), 4·8방향, 바깥·안쪽, 같은 레이어·새 레이어, 범위 cel·layer. 확인 한 번이 기록 한 단계다.",
+            "색 바꾸기: 기본값 A = 주 색, B = 보조 색. 범위 선택, 바뀔 픽셀 수 미리 보기(countColor), 팔레트 칸도 바꾸기(기본 켬)는 batch로 묶어 기록 한 단계다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/dialogs/Dialog.test.tsx",
+              "kind": "component",
+              "cases": ["Esc로 닫힘", "Tab이 대화상자 안에서만 돈다", "닫힌 뒤 포커스 복귀"]
+            },
+            {
+              "file": "src/ui/dialogs/NewSpriteDialog.test.tsx",
+              "kind": "component",
+              "cases": ["프리셋 48×48 선택", "513 입력 시 확인 비활성과 오류 문구", "확인 → 48×48 문서로 doc/load", "저장 안 된 변경이 있으면 확인 문구"]
+            },
+            {
+              "file": "src/ui/dialogs/CanvasSizeDialog.test.tsx",
+              "kind": "component",
+              "cases": ["기준점 bottom-right로 64×64 확장", "undo로 원래 크기"]
+            },
+            {
+              "file": "src/ui/dialogs/OutlineDialog.test.tsx",
+              "kind": "component",
+              "cases": ["새 레이어 외곽선 → 레이어 수 + 1, 원본 아래", "undo 한 번에 새 레이어까지 사라짐"]
+            },
+            {
+              "file": "src/ui/dialogs/ReplaceColorDialog.test.tsx",
+              "kind": "component",
+              "cases": ["문서 전체 범위 픽셀 수 미리 보기", "확인 → 모든 프레임에서 색이 바뀌고 팔레트 칸도 바뀜", "undo 한 번에 전부 되돌아감"]
+            }
+          ]
+        },
+        {
+          "id": "W4-10",
+          "title": "도구 막대, 도구 옵션 막대, 상태 표시줄",
+          "size": "M",
+          "summary": "도구 10개 버튼과 주·보조 색 견본, 도구별 옵션 막대, 상태 표시줄(좌표·색·배율·크기·프레임·저장 여부)을 만든다.",
+          "files": [
+            "src/ui/panels/Toolbar.tsx",
+            "src/ui/panels/Toolbar.module.css",
+            "src/ui/panels/Toolbar.test.tsx",
+            "src/ui/panels/ToolOptionsBar.tsx",
+            "src/ui/panels/ToolOptionsBar.module.css",
+            "src/ui/panels/ToolOptionsBar.test.tsx",
+            "src/ui/panels/StatusBar.tsx",
+            "src/ui/panels/StatusBar.module.css",
+            "src/ui/panels/StatusBar.test.tsx"
+          ],
+          "dependsOn": ["W1-01", "W1-06", "W2-03", "W3-03"],
+          "contracts": ["TOOL_IDS", "ToolOptions", "StoreContextModule", "CompositeModule", "TEST_IDS"],
+          "specRefs": ["FR-TOOL-01", "FR-TOOL-02", "FR-TOOL-04", "FR-TOOL-05", "FR-TOOL-07", "FR-TOOL-08", "FR-COL-01", "FR-VIEW-06", "NFR-04"],
+          "acceptanceCriteria": [
+            "도구 버튼은 TOOL_IDS 순서로 10개이고, aria-pressed, 한국어 aria-label, 단축키를 적은 title을 가진다.",
+            "옵션 막대는 도구에 맞는 옵션만 보여 준다: 브러시 크기·픽셀 퍼펙트·대칭(연필, 지우개), 브러시 크기·대칭(직선), 브러시 크기·채움·대칭(사각형, 타원), 채우기 방식·연결 방향·대칭(채우기), 대상(스포이트).",
+            "상태 표시줄의 저장 여부는 revision과 savedRevision을 비교해 '저장됨' 또는 '저장 안 됨'을 보여 준다.",
+            "커서 아래 색은 hoverPixel이 있을 때만 compositeColorAt으로 구해 hex로 보여 준다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/panels/Toolbar.test.tsx",
+              "kind": "component",
+              "cases": ["버튼 10개와 testid", "클릭 → tool/select, aria-pressed 변경", "주·보조 색 견본 표시"]
+            },
+            {
+              "file": "src/ui/panels/ToolOptionsBar.test.tsx",
+              "kind": "component",
+              "cases": ["연필 선택 시 브러시 크기·픽셀 퍼펙트·대칭만 보인다", "채우기 선택 시 채우기 방식이 보인다", "브러시 크기 9 입력 → 8로 잘림"]
+            },
+            {
+              "file": "src/ui/panels/StatusBar.test.tsx",
+              "kind": "component",
+              "cases": ["hoverPixel (3, 4) → '3, 4'", "hoverPixel null이면 좌표 칸이 빈다", "변경 후 '저장 안 됨', doc/mark-saved 후 '저장됨'", "배율·크기·프레임 번호 표시"]
+            }
+          ]
+        },
+        {
+          "id": "W4-11",
+          "title": "편집 동작 모음",
+          "size": "M",
+          "summary": "메뉴와 단축키가 함께 쓰는 EditActionsModule(실행 취소, 클립보드, 선택, 뒤집기, 옮기기, 프레임 이동·추가, 확대, 표시 전환, 재생, 색 교체, 브러시 크기, 프로젝트 저장)을 만든다.",
+          "files": ["src/ui/edit-actions.ts", "src/ui/edit-actions.test.ts"],
+          "dependsOn": ["W1-03", "W1-05", "W2-06", "W3-01", "W3-02", "W3-03", "W3-06", "W3-07"],
+          "contracts": ["EditActionsModule", "EditorStore", "PixelCommandFactory", "StructureCommandFactory", "SelectionModule", "ViewportModule"],
+          "specRefs": ["FR-SEL-01", "FR-SEL-02", "FR-SEL-03", "FR-SEL-04", "FR-SEL-05", "FR-ANI-01", "FR-ANI-06", "FR-VIEW-01", "FR-VIEW-03", "FR-VIEW-04", "FR-IO-01", "FR-HIS-01"],
+          "acceptanceCriteria": [
+            "EditActionsModule 계약 검사를 통과한다.",
+            "할 수 없는 상황(빈 클립보드, 선택 없음에서 지우기)에서는 아무 액션도 보내지 않는다.",
+            "cut은 copy와 clearRect를 하고 기록 한 단계다.",
+            "paste는 클립보드 origin에 붙여넣고 붙여넣은 영역을 선택한다.",
+            "nudge는 이동 결과를 pixelPatch 한 번으로 기록하고 선택 영역도 옮긴다.",
+            "saveProject는 serializeProject → downloadBlob → doc/mark-saved 순서로 처리한다(download는 테스트에서 가짜로 바꾼다)."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/edit-actions.test.ts",
+              "kind": "unit",
+              "cases": [
+                "copy 선택 없음 → 현재 셀 전체가 클립보드",
+                "cut → 영역이 투명해지고 undo 한 번에 복구",
+                "다른 레이어에 paste",
+                "deleteSelection 선택 없으면 무동작",
+                "flip 선택 영역 / 현재 셀",
+                "nudge(1, 0)과 nudge(8, 0)",
+                "addFrame duplicate → 다음 프레임으로 이동, 같은 그림",
+                "gotoFrame이 끝에서 처음으로 이어진다",
+                "zoom이 viewportSize 가운데 기준",
+                "fitToScreen, actualSize",
+                "saveProject 후 savedRevision === revision"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W5",
+      "name": "캔버스 입력, 단축키, 메뉴, 자동 저장 연결",
+      "goal": "도구와 렌더러를 캔버스 입력에 연결하고, 키보드·메뉴·파일 입출력·자동 저장을 화면에 붙인다.",
+      "items": [
+        {
+          "id": "W5-01",
+          "title": "입력 컨트롤러, 도구 등록, 캔버스 뷰",
+          "size": "L",
+          "summary": "InteractionController(포인터·휠·임시 도구·취소 처리, ToolContext 구현), 도구 10개 등록, CanvasView(ResizeObserver, 첫 화면 맞춤, 애니메이션 프레임당 한 번 그리기)를 만든다.",
+          "files": [
+            "src/ui/controller/interaction.ts",
+            "src/ui/controller/interaction.test.ts",
+            "src/tools/registry.ts",
+            "src/tools/registry.test.ts",
+            "src/ui/panels/CanvasView.tsx",
+            "src/ui/panels/CanvasView.module.css",
+            "src/ui/panels/CanvasView.test.tsx"
+          ],
+          "dependsOn": ["W1-03", "W1-06", "W2-03", "W3-01", "W3-03", "W3-04", "W3-05", "W4-01", "W4-02", "W4-03"],
+          "contracts": ["InteractionController", "InteractionControllerOptions", "ToolContext", "ToolRegistry", "ToolPointerEvent", "CanvasRenderer", "TEST_IDS"],
+          "specRefs": ["FR-TOOL-05", "FR-TOOL-09", "FR-TOOL-10", "FR-TOOL-11", "FR-VIEW-01", "FR-VIEW-02", "FR-VIEW-03", "FR-HIS-02", "NFR-01"],
+          "acceptanceCriteria": [
+            "architecture.md 6.1절의 입력 규칙을 모두 구현한다.",
+            "registry.ts의 createToolRegistry()가 TOOL_IDS 10개 모두에 도구를 돌려준다.",
+            "잠기거나 숨긴 레이어에 그리려 하면 spec.md FR-TOOL-09의 문구로 알림을 띄운다.",
+            "CanvasView는 문서가 처음 로드되거나 doc.id가 바뀌면 화면에 맞춘다.",
+            "같은 애니메이션 프레임 안의 여러 요청을 render 한 번으로 묶는다.",
+            "캔버스 요소에 data-testid=canvas-view가 있다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/controller/interaction.test.ts",
+              "kind": "component",
+              "cases": [
+                "zoom 8, pan (10, 10)에서 화면 (26, 26) pointerdown → 도구가 받은 pixel (2, 2)",
+                "누르지 않은 이동은 onHover와 pointer/hover",
+                "pointerup 뒤 history 항목 1개 증가",
+                "오른쪽 버튼 → secondary",
+                "가운데 버튼 끌기 → pan 변경, 도구는 그대로",
+                "Space 누른 동안 pan, 떼면 원래 도구",
+                "연필에서 Alt 누른 동안 스포이트",
+                "그리는 중 Esc → 기록 증가 없음",
+                "휠 → 커서 기준 zoom 변경",
+                "contextmenu 기본 동작이 막힌다",
+                "그리는 중 tool/select → onCancel"
+              ]
+            },
+            {
+              "file": "src/tools/registry.test.ts",
+              "kind": "unit",
+              "cases": ["TOOL_IDS 모든 키에 도구가 있고 tool.id가 키와 같다"]
+            },
+            {
+              "file": "src/ui/panels/CanvasView.test.tsx",
+              "kind": "component",
+              "cases": [
+                "ResizeObserver 콜백 → view/update viewportSize",
+                "doc/load 뒤 zoom과 pan이 fitToViewport 결과와 같다",
+                "가짜 rAF에서 dispatch 3번 → render 1번"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "W5-02",
+          "title": "단축키와 단축키 목록 대화상자",
+          "size": "M",
+          "summary": "spec.md 5.12절 표의 단축키를 ShortcutBinding 목록으로 만들고, keydown을 처리하는 useShortcuts 훅과 단축키 목록 대화상자를 만든다.",
+          "files": [
+            "src/ui/shortcuts.ts",
+            "src/ui/shortcuts.test.ts",
+            "src/ui/useShortcuts.ts",
+            "src/ui/useShortcuts.test.tsx",
+            "src/ui/dialogs/ShortcutsDialog.tsx",
+            "src/ui/dialogs/ShortcutsDialog.test.tsx"
+          ],
+          "dependsOn": ["W3-03", "W4-09", "W4-11"],
+          "contracts": ["ShortcutBinding", "EditActionsModule", "EditorStore", "DialogId"],
+          "specRefs": ["FR-KEY-01", "FR-TOOL-01", "FR-SEL-02", "FR-ANI-06", "FR-VIEW-03", "NFR-04"],
+          "acceptanceCriteria": [
+            "spec.md 5.12절 표에서 Space·Alt 임시 전환과 마우스 휠을 뺀 모든 항목이 BINDINGS에 있다.",
+            "Mod는 macOS(navigator.platform 또는 userAgentData)에서 metaKey, 그 밖에서 ctrlKey다.",
+            "입력 칸·textarea·select·contenteditable에 포커스가 있으면 allowInInput이 아닌 단축키를 무시한다.",
+            "방향키 옮기기는 선택 영역이 있거나 이동 도구일 때만 동작한다.",
+            "단축키 목록 대화상자는 BINDINGS와 임시 전환 설명(Space, Alt)을 표로 보여 준다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/shortcuts.test.ts",
+              "kind": "unit",
+              "cases": [
+                "같은 keys가 두 번 나오지 않는다",
+                "도구 단축키 9개(B, E, G, I, L, U, O, M, V, H 중 해당 도구)가 tool/select를 보낸다",
+                "keys 문자열 파서: 'Mod+Shift+Z'"
+              ]
+            },
+            {
+              "file": "src/ui/useShortcuts.test.tsx",
+              "kind": "component",
+              "cases": [
+                "Ctrl+Z(비 macOS) → undo",
+                "macOS 흉내에서 Meta+Z → undo, Ctrl+Z → 무시",
+                "input 포커스 중 B → 무시, Mod+S → 저장",
+                "선택 영역이 있을 때 ArrowRight → nudge(1, 0), Shift+ArrowRight → nudge(8, 0)",
+                "? → shortcuts 대화상자 열림"
+              ]
+            },
+            {
+              "file": "src/ui/dialogs/ShortcutsDialog.test.tsx",
+              "kind": "component",
+              "cases": ["표 행 수 = BINDINGS 수 + 2"]
+            }
+          ]
+        },
+        {
+          "id": "W5-03",
+          "title": "메뉴 막대, 내보내기·가져오기 대화상자, 파일 동작",
+          "size": "L",
+          "summary": "spec.md 6장 메뉴 구성의 MenuBar, 내보내기 대화상자(PNG·아이콘·시트·GIF 탭), 가져오기 대화상자(새 문서·나누기·새 레이어), 파일 열기·끌어 놓기·팔레트 파일 처리(file-actions.ts)를 만든다.",
+          "files": [
+            "src/ui/panels/MenuBar.tsx",
+            "src/ui/panels/MenuBar.module.css",
+            "src/ui/panels/MenuBar.test.tsx",
+            "src/ui/dialogs/ExportDialog.tsx",
+            "src/ui/dialogs/ExportDialog.test.tsx",
+            "src/ui/dialogs/ImportDialog.tsx",
+            "src/ui/dialogs/ImportDialog.test.tsx",
+            "src/ui/file-actions.ts",
+            "src/ui/file-actions.test.ts"
+          ],
+          "dependsOn": ["W2-05", "W3-03", "W3-07", "W4-04", "W4-09", "W4-11"],
+          "contracts": ["ExportServiceModule", "ImportServiceModule", "EditActionsModule", "DownloadModule", "ExportRequest", "ImportRequest", "TEST_IDS"],
+          "specRefs": ["FR-IO-01", "FR-IO-02", "FR-IO-03", "FR-IO-04", "FR-IO-05", "FR-IO-06", "FR-IO-07", "FR-IO-10", "FR-COL-05", "FR-DOC-03", "FR-DOC-04", "FR-HIS-03"],
+          "acceptanceCriteria": [
+            "메뉴는 키보드(Alt 없이 Tab·방향키·Enter·Esc)로 열고 닫을 수 있고 role='menubar', 'menu', 'menuitem'을 쓴다.",
+            "편집 메뉴의 실행 취소·다시 실행 항목에 다음 기록 이름을 보여 준다(예: '실행 취소: 연필').",
+            "내보내기 대화상자는 결과 이미지 크기를 미리 계산해 보여 주고, 4096×4096을 넘으면 확인 버튼을 끈다.",
+            "내보내기 경고(GIF 색 줄임)는 알림으로 보여 준다.",
+            "열기·가져오기 전에 저장하지 않은 변경이 있으면 확인을 받는다(FR-DOC-03).",
+            "창에 .pixel.json을 끌어 놓으면 열기, .png를 끌어 놓으면 가져오기 대화상자를 연다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/panels/MenuBar.test.tsx",
+              "kind": "component",
+              "cases": ["메뉴 5개와 testid", "기록이 있을 때 '실행 취소: 연필' 표시, 없으면 비활성", "스프라이트 > 외곽선 만들기 → ui/open-dialog outline", "키보드로 메뉴 이동"]
+            },
+            {
+              "file": "src/ui/dialogs/ExportDialog.test.tsx",
+              "kind": "component",
+              "cases": ["시트 탭: 가로 2배 4프레임 → '256 × 64' 미리 계산", "아이콘 탭: 1024 → '32배'", "한도 초과 시 확인 비활성", "확인 → runExport와 downloadBlob 호출(가짜)"]
+            },
+            {
+              "file": "src/ui/dialogs/ImportDialog.test.tsx",
+              "kind": "component",
+              "cases": ["칸 크기 32×32와 미리 계산한 프레임 수 표시", "새 레이어로 가져오기 → addLayer + pixelPatch batch 한 단계"]
+            },
+            {
+              "file": "src/ui/file-actions.test.ts",
+              "kind": "unit",
+              "cases": ["파일 확장자별 분기(.pixel.json, .png, .gpl/.hex/.pal)", "열기 실패 시 오류 알림과 문서 유지", "저장 안 된 변경 확인 콜백"]
+            }
+          ]
+        },
+        {
+          "id": "W5-04",
+          "title": "자동 저장 연결과 복구 대화상자",
+          "size": "M",
+          "summary": "revision 변화에 맞춘 자동 저장 훅, 탭을 닫을 때 확인 창 훅, 시작 시 저장본을 확인해 복구 대화상자를 띄우는 AutosaveGate를 만든다.",
+          "files": [
+            "src/ui/hooks/useAutosave.ts",
+            "src/ui/hooks/useAutosave.test.tsx",
+            "src/ui/hooks/useUnsavedGuard.ts",
+            "src/ui/hooks/useUnsavedGuard.test.tsx",
+            "src/ui/AutosaveGate.tsx",
+            "src/ui/dialogs/RestoreDialog.tsx",
+            "src/ui/dialogs/RestoreDialog.test.tsx"
+          ],
+          "dependsOn": ["W3-03", "W3-08", "W4-09"],
+          "contracts": ["AutosaveStore", "AutosaveRecord", "EditorStore", "LIMITS", "TEST_IDS"],
+          "specRefs": ["FR-IO-08", "FR-IO-09", "NFR-05"],
+          "acceptanceCriteria": [
+            "마지막 변경 3초(LIMITS.autosaveDebounceMs) 뒤 한 번 저장하고, revision이 그대로면 저장하지 않는다.",
+            "visibilitychange로 탭이 숨겨지면 바로 저장한다.",
+            "quota-exceeded 알림은 세션당 한 번만 띄운다.",
+            "복구 대화상자는 저장 시각을 'YYYY-MM-DD HH:mm' 형식으로 보여 주고, 복구 시 doc/load(source 'autosave'), 거절 시 clear를 부른다.",
+            "beforeunload 확인은 revision !== savedRevision일 때만 건다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/hooks/useAutosave.test.tsx",
+              "kind": "component",
+              "cases": ["변경 후 2.9초에는 저장 없음, 3초에 1번", "연속 변경은 마지막 변경 기준", "visibilitychange hidden → 즉시 저장", "quota 오류 두 번 → 알림 한 번"]
+            },
+            {
+              "file": "src/ui/hooks/useUnsavedGuard.test.tsx",
+              "kind": "component",
+              "cases": ["저장 안 된 변경이 있을 때만 beforeunload에서 preventDefault"]
+            },
+            {
+              "file": "src/ui/dialogs/RestoreDialog.test.tsx",
+              "kind": "component",
+              "cases": ["저장본이 있으면 dialog-restore 표시", "복구 → doc/load autosave, 상태 표시줄 '저장 안 됨'", "거절 → clear 호출"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W6",
+      "name": "앱 조립",
+      "goal": "모든 패널·대화상자·훅을 App에 연결하고 실제 앱으로 실행한다.",
+      "items": [
+        {
+          "id": "W6-01",
+          "title": "앱 조립, 대화상자 표시, 알림, 오류 경계, 디버그 연결",
+          "size": "M",
+          "summary": "App.tsx를 실제 구성으로 바꾸고(스토어 생성, useShortcuts, useUnsavedGuard, AutosaveGate, DialogHost, Toasts, 패널별 ErrorBoundary), main.tsx에서 마운트한다. 개발·테스트 빌드에서만 window.__PIXEL_EDITOR__를 붙인다.",
+          "files": [
+            "src/main.tsx",
+            "src/ui/App.tsx",
+            "src/ui/App.module.css",
+            "src/ui/App.test.tsx",
+            "src/ui/App.integration.test.tsx",
+            "src/ui/DialogHost.tsx",
+            "src/ui/Toasts.tsx",
+            "src/ui/Toasts.module.css",
+            "src/ui/ErrorBoundary.tsx",
+            "src/ui/debug-handle.ts",
+            "src/ui/debug-handle.test.ts"
+          ],
+          "dependsOn": ["W4-05", "W4-06", "W4-07", "W4-08", "W4-09", "W4-10", "W5-01", "W5-02", "W5-03", "W5-04"],
+          "contracts": ["DebugHandle", "DialogId", "Toast", "StateModule", "EditorStore"],
+          "specRefs": ["FR-DOC-01", "NFR-04", "NFR-05", "NFR-07"],
+          "acceptanceCriteria": [
+            "npm run build가 성공하고 빌드한 JavaScript가 gzip 기준 300KB 이하다.",
+            "npm run dev로 연 앱에 32×32 문서와 모든 패널이 보인다.",
+            "DialogHost가 ui.dialog 값에 맞는 대화상자를 하나만 보여 준다(restore는 AutosaveGate가 보여 준다).",
+            "알림은 최대 3개, info는 4초 뒤 사라지고 error는 닫기 버튼을 누를 때까지 남는다.",
+            "패널 하나가 렌더링 중 throw해도 나머지 패널은 동작하고 해당 패널에 다시 시도 버튼이 나온다.",
+            "운영 빌드 결과물에 '__PIXEL_EDITOR__' 문자열이 없다."
+          ],
+          "tests": [
+            {
+              "file": "src/ui/App.test.tsx",
+              "kind": "component",
+              "cases": ["실제 스토어로 렌더링하면 모든 영역과 도구 10개가 있다"]
+            },
+            {
+              "file": "src/ui/App.integration.test.tsx",
+              "kind": "component",
+              "cases": [
+                "메뉴 > 새 스프라이트 → 대화상자 → 16×16 문서",
+                "B 키 → 연필 선택, 캔버스 포인터 이벤트로 그린 뒤 Ctrl+Z로 되돌리기",
+                "throw하는 패널을 넣어도 다른 패널이 보인다",
+                "알림 4초 뒤 사라짐"
+              ]
+            },
+            {
+              "file": "src/ui/debug-handle.test.ts",
+              "kind": "unit",
+              "cases": ["celPixelHex, compositePixelHex가 '#rrggbbaa'를 돌려준다", "getRenderStats가 렌더러 값을 그대로 돌려준다"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W7",
+      "name": "시나리오 검증과 성능 측정",
+      "goal": "spec.md 시나리오 S1~S5와 NFR-01 성능 기준을 실제 브라우저에서 확인한다.",
+      "items": [
+        {
+          "id": "W7-01",
+          "title": "E2E 시나리오 테스트",
+          "size": "L",
+          "summary": "Playwright로 spec.md 4장 시나리오 S1~S5와 도구 동작을 검증한다. 테스트용 PNG는 png-encoder로 실행 시점에 만든다.",
+          "files": [
+            "e2e/helpers.ts",
+            "e2e/fixtures/make-fixtures.ts",
+            "e2e/s1-run-animation.spec.ts",
+            "e2e/s2-color-variant.spec.ts",
+            "e2e/s3-icon-export.spec.ts",
+            "e2e/s4-import-sheet.spec.ts",
+            "e2e/s5-autosave-restore.spec.ts",
+            "e2e/tools.spec.ts"
+          ],
+          "dependsOn": ["W6-01"],
+          "contracts": ["DebugHandle", "TEST_IDS", "SpriteSheetJson"],
+          "specRefs": ["FR-DOC-01", "FR-TOOL-01", "FR-TOOL-02", "FR-TOOL-04", "FR-TOOL-06", "FR-TOOL-07", "FR-TOOL-08", "FR-SEL-02", "FR-COL-07", "FR-FX-01", "FR-ANI-01", "FR-ANI-03", "FR-ANI-04", "FR-ANI-05", "FR-IO-01", "FR-IO-02", "FR-IO-04", "FR-IO-05", "FR-IO-07", "FR-IO-08", "NFR-06"],
+          "acceptanceCriteria": [
+            "helpers.ts는 스프라이트 좌표를 화면 좌표로 바꿔 마우스로 그리는 함수(drawPixels, drag)와 DebugHandle 조회 함수를 제공한다.",
+            "S1~S5가 spec.md 4장의 확인 항목을 그대로 검사하고 Chromium에서 통과한다.",
+            "S1, S3, S5는 Firefox와 WebKit 프로젝트에서도 통과한다.",
+            "내려받은 PNG는 Node에서 IHDR 크기와 지정한 좌표의 픽셀 값을 검사한다.",
+            "S4에서 가져온 이미지의 불투명 픽셀 값이 원본과 정확히 같다(NFR-06)."
+          ],
+          "tests": [
+            {
+              "file": "e2e/s1-run-animation.spec.ts",
+              "kind": "e2e",
+              "cases": ["S1 전체 단계, 시트 PNG 256×64, JSON frameTags run 0~3"]
+            },
+            {
+              "file": "e2e/s2-color-variant.spec.ts",
+              "kind": "e2e",
+              "cases": ["S2 전체 단계, #fefefe 0개, 실행 취소 한 번에 복구"]
+            },
+            {
+              "file": "e2e/s3-icon-export.spec.ts",
+              "kind": "e2e",
+              "cases": ["S3 전체 단계, 1024×1024, 블록 경계에 중간 색 없음"]
+            },
+            {
+              "file": "e2e/s4-import-sheet.spec.ts",
+              "kind": "e2e",
+              "cases": ["S4 전체 단계, 프레임 8개, 고친 칸만 바뀜"]
+            },
+            {
+              "file": "e2e/s5-autosave-restore.spec.ts",
+              "kind": "e2e",
+              "cases": ["S5 전체 단계, 새 페이지에서 복구 대화상자와 픽셀 일치"]
+            },
+            {
+              "file": "e2e/tools.spec.ts",
+              "kind": "e2e",
+              "cases": ["연필 빠른 끌기 빈틈 없음", "픽셀 퍼펙트", "좌우 대칭", "채우기 4·8방향", "Shift 직선 45°", "이동 도구로 선택 영역 옮기기", "잠긴 레이어 알림"]
+            }
+          ]
+        },
+        {
+          "id": "W7-02",
+          "title": "성능 측정",
+          "size": "M",
+          "summary": "spec.md NFR-01 표의 항목을 Playwright와 Vitest bench로 재고 결과를 test-results/perf.json에 남긴다. 기준을 넘는 항목은 원인 모듈과 함께 보고한다.",
+          "files": [
+            "e2e/perf.spec.ts",
+            "src/core/composite.bench.ts",
+            "src/core/raster.bench.ts",
+            "src/render/frame-compositor.bench.ts"
+          ],
+          "dependsOn": ["W6-01"],
+          "contracts": ["DebugHandle", "RenderStats"],
+          "specRefs": ["NFR-01"],
+          "acceptanceCriteria": [
+            "perf.spec.ts는 @perf 태그를 달아 npm run test:perf로만 실행한다.",
+            "획 반응은 pointermove 200회 동안 getRenderStats().lastRenderMs와 이벤트부터 다음 애니메이션 프레임까지 시간을 모아 p95를 계산한다.",
+            "NFR-01 여섯 항목의 측정값과 기준, 통과 여부를 test-results/perf.json에 쓴다.",
+            "기준을 넘는 항목이 있으면 테스트를 실패시키고 보고에 원인 모듈(합성, 렌더러, 압축 등)을 적는다."
+          ],
+          "tests": [
+            {
+              "file": "e2e/perf.spec.ts",
+              "kind": "performance",
+              "cases": ["64×64·8레이어·16배 획 p95 ≤ 16ms", "512×512·4레이어·2배 획 p95 ≤ 33ms", "512×512 채우기 실행 취소 ≤ 50ms", "64×64·8레이어·64프레임 열기 ≤ 1초", "같은 문서 시트 2배 내보내기 ≤ 2초", "첫 화면 ≤ 2초"]
+            },
+            {
+              "file": "src/core/composite.bench.ts",
+              "kind": "performance",
+              "cases": ["256×256 8레이어 compositeFrame"]
+            },
+            {
+              "file": "src/core/raster.bench.ts",
+              "kind": "performance",
+              "cases": ["512×512 floodFill", "긴 linePoints"]
+            },
+            {
+              "file": "src/render/frame-compositor.bench.ts",
+              "kind": "performance",
+              "cases": ["512×512 32레이어 획 중 compose 반복"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "waveCount": 8,
+    "itemCount": 40,
+    "itemsPerWave": {
+      "W0": 1,
+      "W1": 6,
+      "W2": 7,
+      "W3": 8,
+      "W4": 11,
+      "W5": 4,
+      "W6": 1,
+      "W7": 2
+    },
+    "maxParallelism": 11,
+    "criticalPath": ["W0-01", "W1-02", "W2-01", "W3-04", "W4-01", "W5-01", "W6-01", "W7-01"],
+    "notes": [
+      "W6-01은 모든 화면 요소를 한 파일(App.tsx)에 연결하는 작업이라 혼자 진행한다.",
+      "W1-06이 만든 패널 임시 파일 9개는 W4-05, W4-06, W4-07, W4-08, W4-10, W5-01, W5-03이 실제 구현으로 바꾼다.",
+      "src/ui/App.tsx, App.module.css, App.test.tsx는 W1-06이 만들고 W6-01이 넘겨받는다. src/main.tsx는 W0-01이 만들고 W6-01이 넘겨받는다."
+    ]
+  }
+}

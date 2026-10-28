@@ -1,0 +1,44 @@
+RESULT ALL PASS
+PASS L1 처음 행 1개(l1) :: ["l1"]
+PASS L2 추가(실제 클릭) → 행 l2,l1, 활성 l2 :: {"layers":[{"id":"l1","name":"레이어 1","visible":true,"opacity":1},{"id":"l2","name":"레이어 2","visible":true,"opacity":1}],"rowIds":["l2","l1"],"rowNames":["레이어 2","레이어 1"],"activeRow":["l2"],"activeLayerId":"l2","nameInput":false,"focus":"BODY.","frames":[{"id":"f1","duration":100}],"cells":[{"frame":"0","text":"1100ms","active":true}],"activeFrame":0,"duration":"100","durationInvalid":false,"onion":{"enabled":false,"before":1,"after":1,"opacity":0.35},"onionChecked":false,"playing":false,"playLabel":"재생","undoDepth":1,"stripOverflow":{"stripScrollW":626,"stripClientW":626,"panelW":640,"bodyScrollW":1000}}
+PASS L2b 마우스로 누른 버튼은 포커스를 놓는다 :: "BODY."
+PASS L3 비활성 행 이름 더블클릭 → 선택되고 이름 입력칸에 포커스 :: {"active":"l1","input":true,"focus":"INPUT.pxe-input pxe-layer-name-input"}
+PASS L4 Enter → 이름 몸통, 입력칸 닫힘, 기록 1단계 :: {"names":["레이어 2","몸통"],"depth":2}
+PASS L4b 입력칸 Enter가 window 단축키로 번지지 않는다 :: ""
+PASS L4c 이름 실행 취소 → 레이어 1 :: ["레이어 2","레이어 1"]
+PASS L5 Esc → 원래 이름 유지, 기록 없음, 입력칸 닫힘 :: {"names":["레이어 2","레이어 1"],"depth":1}
+PASS L6 입력 중 추가 버튼 → 이름 확정 후 l1 위에 새 레이어 :: {"rows":["l2","l3","l1"],"names":["레이어 2","레이어 1","외곽선"]}
+PASS L6b 실행 취소 2번 → l2,l1, 이름 레이어 1 :: {"rows":["l2","l1"],"names":["레이어 2","레이어 1"],"active":"l2"}
+PASS L7 맨 아래 활성 → 아래로 disabled, 위로 enabled :: {"up":{"x":120.25,"y":133.59375,"disabled":false},"down":{"x":172.375,"y":133.59375,"disabled":true}}
+PASS L7b 위로 → 화면 l1,l2 :: ["l1","l2"]
+PASS L7c 맨 위로 올라가면 위로 disabled :: {"x":120.25,"y":133.59375,"disabled":true}
+PASS L7d 실행 취소 → l2,l1 :: ["l2","l1"]
+PASS L8 l2 아래로 → l1,l2 :: ["l1","l2"]
+PASS L8b 실행 취소 → l2,l1 :: ["l2","l1"]
+PASS L9 삭제 → 행 1개, 삭제 disabled :: {"rows":["l1"],"delBtn":{"x":73.75,"y":105.59375,"disabled":true}}
+PASS L9b 삭제 실행 취소 → 행 2개 :: ["l2","l1"]
+PASS L10 추가 클릭 뒤 Space → 레이어가 한 번만 추가 :: 3
+PASS L11 보이기 체크 해제 → l1 visible false, 행 선택은 그대로 :: {"layers":[{"id":"l1","name":"레이어 1","visible":false,"opacity":1},{"id":"l2","name":"레이어 2","visible":true,"opacity":1}],"active":"l2","focus":"INPUT.pxe-layer-visible"}
+INFO L11b 체크박스 클릭 뒤 포커스=INPUT.pxe-layer-visible, Space 뒤 l1 visible=true
+PASS L12 슬라이더 클릭 → 활성 레이어 불투명도가 바뀌고 기록 1단계 :: {"opacity":0.27,"depth":2,"focus":"INPUT.pxe-layer-opacity-range"}
+INFO L12b 슬라이더 클릭 뒤 포커스=INPUT.pxe-layer-opacity-range
+PASS T1 칸 1개 = frames 1개 :: [{"frame":"0","text":"1100ms","active":true}]
+PASS T2 추가·복제 → 칸 3개 = frames 3개, 활성 2 :: {"cells":[{"frame":"0","text":"1100ms","active":false},{"frame":"1","text":"2100ms","active":false},{"frame":"2","text":"3100ms","active":true}],"active":2}
+PASS T2b data-frame 0부터, 번호 1부터 :: ["0:1100ms","1:2100ms","2:3100ms"]
+PASS T3 칸 0 실제 클릭 → activeFrame 0, 활성 칸 0 :: {"active":0,"cells":[{"frame":"0","text":"1100ms","active":true},{"frame":"1","text":"2100ms","active":false},{"frame":"2","text":"3100ms","active":false}]}
+PASS T3b 처음 칸에서 ← disabled :: {"x":159.5,"y":257.1875,"disabled":true}
+PASS T4 시간 250 Enter → frames[0] 250, 칸 표시 250ms, 입력칸을 떠남 :: {"frames":[{"id":"f1","duration":250},{"id":"f2","duration":100},{"id":"f3","duration":100}],"cell":{"frame":"0","text":"1250ms","active":true},"focus":"BODY."}
+PASS T4b 시간 입력 Enter가 window 단축키(재생)로 번지지 않는다 :: false
+PASS T4c 실행 취소 → frames[0] 100, 입력칸 100 :: {"frames":[{"id":"f1","duration":100},{"id":"f2","duration":100},{"id":"f3","duration":100}],"duration":"100"}
+PASS T5 abc Enter → 오류 표시, 시간 그대로 :: {"invalid":true,"frames":[{"id":"f1","duration":100},{"id":"f2","duration":100},{"id":"f3","duration":100}]}
+PASS T5b Esc → 상태 값으로 되돌리고 오류 해제 :: {"duration":"100","invalid":false}
+PASS T6 300 입력 중 칸 1 클릭 → 프레임 0이 300(입력하던 프레임), activeFrame 1, 입력칸은 프레임 1 시간 :: {"frames":[{"id":"f1","duration":300},{"id":"f2","duration":100},{"id":"f3","duration":100}],"active":1,"duration":"100"}
+PASS T6b 5 Enter → 10으로 잘려 반영 :: {"frames":[{"id":"f1","duration":300},{"id":"f2","duration":10},{"id":"f3","duration":100}],"duration":"10"}
+PASS T7 어니언 체크박스 실제 클릭 → onion.enabled true :: {"enabled":true,"before":1,"after":1,"opacity":0.35}
+PASS T7b 다시 클릭 → false :: {"enabled":false,"before":1,"after":1,"opacity":0.35}
+PASS T8 재생 버튼 실제 클릭 → playing true, 문구 정지 :: {"playing":true,"label":"정지"}
+PASS T8b 재생 버튼 클릭 뒤 Space → 버튼이 다시 눌리지 않음 :: true
+PASS T8c 다시 클릭 → playing false, 문구 재생 :: {"playing":false,"label":"재생"}
+PASS T9 삭제 → 칸 2개 = frames 2개 :: {"cells":2,"frames":2}
+PASS T10 프레임 32개 → 칸 32개, 칸 줄만 가로 스크롤, 패널은 640px 안 :: {"stripScrollW":1532,"stripClientW":626,"panelW":640,"bodyScrollW":1000}
+PASS T10b 활성 칸(마지막에 추가한 칸)이 활성 표시 :: 31

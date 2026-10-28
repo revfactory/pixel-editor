@@ -1,0 +1,2 @@
+Space preventDefault 없음: 보이기 클릭 뒤 visible=false, Space 뒤 visible=true / 어니언 클릭 뒤 enabled=true, Space 뒤 enabled=false
+Space keydown 캡처 preventDefault 있음(canvas-input 계약): 보이기 클릭 뒤 visible=false, Space 뒤 visible=false / 어니언 클릭 뒤 enabled=true, Space 뒤 enabled=true

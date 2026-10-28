@@ -1,0 +1,88 @@
+{
+  "planPath": "_workspace/harness_tests/plan_good.json",
+  "planRevision": 1,
+  "maxFixRounds": 2,
+  "maxGateFixRounds": 1,
+  "waves": [
+    {
+      "id": "W1",
+      "title": "core",
+      "items": [
+        {
+          "id": "core-buffer",
+          "title": "버퍼",
+          "module": "core",
+          "owns": [
+            "src/core/buffer.ts",
+            "src/core/buffer.test.ts"
+          ],
+          "depends_on": [],
+          "spec": "s",
+          "acceptance": [
+            "a"
+          ],
+          "tests": [
+            "src/core/buffer.test.ts"
+          ]
+        },
+        {
+          "id": "core-outline",
+          "title": "외곽선",
+          "module": "core",
+          "owns": [
+            "src/core/outline.ts",
+            "src/core/outline.test.ts"
+          ],
+          "depends_on": [],
+          "spec": "s",
+          "acceptance": [
+            "a"
+          ],
+          "tests": [
+            "src/core/outline.test.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "io",
+      "items": [
+        {
+          "id": "io-png",
+          "title": "png",
+          "module": "io",
+          "owns": [
+            "src/io/png.ts",
+            "src/io/png.test.ts"
+          ],
+          "depends_on": [
+            "core-buffer"
+          ],
+          "spec": "s",
+          "acceptance": [
+            "a"
+          ],
+          "tests": [
+            "src/io/png.test.ts"
+          ]
+        },
+        {
+          "id": "ui-shell",
+          "title": "ui",
+          "module": "ui",
+          "owns": [
+            "src/ui/shell.ts"
+          ],
+          "depends_on": [
+            "core-outline"
+          ],
+          "spec": "s",
+          "acceptance": [
+            "a"
+          ]
+        }
+      ]
+    }
+  ]
+}

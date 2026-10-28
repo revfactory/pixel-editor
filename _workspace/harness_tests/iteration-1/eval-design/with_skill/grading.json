@@ -1,0 +1,50 @@
+{
+  "expectations": [
+    {
+      "text": "A1: 작업 계획이 validate-plan.mjs 검사를 오류 0건으로 통과한다",
+      "passed": true,
+      "evidence": "결과: 통과 (오류 줄 0개)"
+    },
+    {
+      "text": "A2: 명세에 이중 외곽선 기능이 수용 기준과 함께 있다",
+      "passed": true,
+      "evidence": "외곽선 언급 18줄, 이중 적용 언급=True, 바깥 네온 언급=True"
+    },
+    {
+      "text": "A3: 명세에 프레임 애니메이션, 어니언 스킨, 미리보기 재생이 있다",
+      "passed": true,
+      "evidence": "{'프레임': True, '어니언': True, '미리보기 재생': True}"
+    },
+    {
+      "text": "A4: 명세에 스프라이트 시트 PNG + 엔진이 읽을 JSON 내보내기가 있다",
+      "passed": true,
+      "evidence": "시트+JSON=True, 엔진 형식 언급=True"
+    },
+    {
+      "text": "A5: 픽셀 정확성 요구(최근접 보간·정수 배율·안티앨리어싱 금지)가 있다",
+      "passed": true,
+      "evidence": "{'보간 끄기': True, '정수 배율': True, '안티앨리어싱 금지': True}"
+    },
+    {
+      "text": "A6: 같은 웨이브 안에서 두 항목이 같은 파일을 소유하지 않는다",
+      "passed": true,
+      "evidence": "웨이브 5개, 중복 []"
+    },
+    {
+      "text": "A7: 브라우저 검증용 디버그 훅이 정의되어 있다",
+      "passed": true,
+      "evidence": "디버그 훅 언급 있음"
+    },
+    {
+      "text": "A8: 계약 파일이 실제 코드로 존재하고 타입 검사를 통과한다",
+      "passed": true,
+      "evidence": "tsc 오류 없음"
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "pass_rate": 1.0
+  }
+}

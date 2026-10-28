@@ -1,0 +1,32 @@
+RESULT ALL PASS
+INFO metrics {"left":37,"top":53,"cssWidth":400,"cssHeight":300,"deviceWidth":800,"deviceHeight":600} devicePixelRatio=2
+PASS [dpr 2] 텍스트 입력칸에 'b'를 입력해도 도구가 바뀌지 않는다 :: {"tool":"rect","ti":"b","active":"ti"}
+PASS [dpr 2] 입력칸 밖에서 key 'ㅠ'·code KeyB → 펜 :: "pen"
+PASS [dpr 2] zoom 8 화소 (0,0) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":175,"y":141},"op":["0,0"],"calls":["pen.down 0,0 b0","pen.up 0,0"]}
+PASS [dpr 2] zoom 8 화소 (31,31) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":299,"y":265},"op":["31,31"],"calls":["pen.down 31,31 b0","pen.up 31,31"]}
+PASS [dpr 2] zoom 8 화소 (15,7) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":235,"y":169},"op":["15,7"],"calls":["pen.down 15,7 b0","pen.up 15,7"]}
+PASS [dpr 2] zoom 12 화소 (0,0) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":144,"y":110},"op":["0,0"],"calls":["pen.down 0,0 b0","pen.up 0,0"]}
+PASS [dpr 2] zoom 12 화소 (31,31) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":330,"y":296},"op":["31,31"],"calls":["pen.down 31,31 b0","pen.up 31,31"]}
+PASS [dpr 2] zoom 12 화소 (15,7) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":234,"y":152},"op":["15,7"],"calls":["pen.down 15,7 b0","pen.up 15,7"]}
+PASS [dpr 2] zoom 16 화소 (0,0) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":113,"y":79},"op":["0,0"],"calls":["pen.down 0,0 b0","pen.up 0,0"]}
+PASS [dpr 2] zoom 16 화소 (31,31) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":361,"y":327},"op":["31,31"],"calls":["pen.down 31,31 b0","pen.up 31,31"]}
+PASS [dpr 2] zoom 16 화소 (15,7) 중심 클릭 → 그 화소만 바뀜 :: {"c":{"x":233,"y":135},"op":["15,7"],"calls":["pen.down 15,7 b0","pen.up 15,7"]}
+PASS [dpr 2] zoom 8 화소 5 왼쪽 경계 +0.5 css: 미리보기 칸 = 칠한 칸 = 5 :: {"p":{"x":193.5,"y":169},"hover":{"x":5,"y":7},"op":["5,7"],"seenDown":"pointerdown b0 cx=193.5 cy=169 alt=false"}
+PASS [dpr 2] zoom 8 화소 5 왼쪽 경계 -0.5 css: 미리보기 칸 = 칠한 칸 = 4 :: {"p":{"x":192.5,"y":169},"hover":{"x":4,"y":7},"op":["4,7"],"seenDown":"pointerdown b0 cx=192.5 cy=169 alt=false"}
+PASS [dpr 2] zoom 8 화소 16 왼쪽 경계 +0.5 css: 미리보기 칸 = 칠한 칸 = 16 :: {"p":{"x":237.5,"y":221},"hover":{"x":16,"y":20},"op":["16,20"],"seenDown":"pointerdown b0 cx=237.5 cy=221 alt=false"}
+PASS [dpr 2] zoom 8 화소 16 왼쪽 경계 -0.5 css: 미리보기 칸 = 칠한 칸 = 15 :: {"p":{"x":236.5,"y":221},"hover":{"x":15,"y":20},"op":["15,20"],"seenDown":"pointerdown b0 cx=236.5 cy=221 alt=false"}
+PASS [dpr 2] zoom 12 화소 5 왼쪽 경계 +0.5 css: 미리보기 칸 = 칠한 칸 = 5 :: {"p":{"x":171.5,"y":152},"hover":{"x":5,"y":7},"op":["5,7"],"seenDown":"pointerdown b0 cx=171.5 cy=152 alt=false"}
+PASS [dpr 2] zoom 12 화소 5 왼쪽 경계 -0.5 css: 미리보기 칸 = 칠한 칸 = 4 :: {"p":{"x":170.5,"y":152},"hover":{"x":4,"y":7},"op":["4,7"],"seenDown":"pointerdown b0 cx=170.5 cy=152 alt=false"}
+PASS [dpr 2] zoom 12 화소 16 왼쪽 경계 +0.5 css: 미리보기 칸 = 칠한 칸 = 16 :: {"p":{"x":237.5,"y":230},"hover":{"x":16,"y":20},"op":["16,20"],"seenDown":"pointerdown b0 cx=237.5 cy=230 alt=false"}
+PASS [dpr 2] zoom 12 화소 16 왼쪽 경계 -0.5 css: 미리보기 칸 = 칠한 칸 = 15 :: {"p":{"x":236.5,"y":230},"hover":{"x":15,"y":20},"op":["15,20"],"seenDown":"pointerdown b0 cx=236.5 cy=230 alt=false"}
+PASS [dpr 2] Space 끌기: pan만 바뀌고(zoom 그대로) 셀 해시·undoDepth 그대로, 도구 호출 없음 :: {"before":{"zoom":12,"panX":0,"panY":0,"showGrid":true},"after":{"zoom":12,"panX":20,"panY":-10,"showGrid":true},"hashSame":true,"undo":[1,1]}
+PASS [dpr 2] Space 커서 'grab' → 끌기 중 'grabbing' → 뗀 뒤 도구 커서 :: {"cursorGrab":"grab","cursorGrabbing":"grabbing","after":"crosshair"}
+PASS [dpr 2] 휠: zoom이 늘 ZOOM_LEVELS 값, 페이지 스크롤 없음, 모든 wheel 이벤트 preventDefault :: {"zooms":[16,16,24,24,32,32,48,48,64,64,64,64,64,64,64,64,64,64,64,64,48,48,32,32,24,16,16,12,12,8,6,6,4,4,3,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,3,4,6,8],"scrollY":0,"wheelEvents":55,"dy":["-50","60","-3.5"],"notPrevented":[]}
+PASS [dpr 2] 휠: 확대 끝 64·축소 끝 1에서 멈춘다 :: [16,16,24,24,32,32,48,48,64,64,64,64,64,64,64,64,64,64,64,64,48,48,32,32,24,16,16,12,12,8,6,6,4,4,3,2,2,1,1,1,1,1,1,1,1,1,1,1,1,1,2,3,4,6,8]
+PASS [dpr 2] 펜에서 Alt 클릭: 화소 그대로, primary = 그 화소 색, state.tool 그대로 :: {"primary":{"r":248,"g":8,"b":8,"a":255},"tool":"pen","calls":["eyedropper.down 15,7 b0 alt","eyedropper.up 15,7"]}
+PASS [dpr 2] 끌기 중 Esc: 셀 해시 획 전과 같음, undoDepth 그대로, 선택 영역 유지 :: {"midOpaque":["0,0","3,0","20,20"],"hashSame":true,"undo":[1,1],"selection":{"x":0,"y":0,"w":4,"h":4},"calls":["pen.down 0,0 b0","pen.move 3,0","pen.cancel"],"escSeen":["keydown Escape key=\"Escape\" prevented=true alt=false"]}
+PASS [dpr 2] 누르지 않을 때 Esc는 선택 영역을 해제한다(단축키 표) :: null
+PASS [dpr 2] 오른쪽 클릭: contextmenu preventDefault, 보조 색(#f8f8f8)으로 칠함 :: {"cm":["contextmenu prevented=true"],"px":[248,248,248,255],"calls":["pen.down 2,1 b2","pen.up 2,1"]}
+PASS [dpr 2] Alt+N: 프레임 복제(2개), state.tool 그대로 :: {"frames":2,"tool":"pen","seen":["keydown AltLeft key=\"Alt\" prevented=false alt=true","keydown KeyN key=\"˜\" prevented=false alt=true"]}
+PASS [dpr 2] 그리는 중 Ctrl+Z는 무시되고 획이 커밋된다 :: {"undo":1,"sent":["hover.set","hover.set"]}
+PASS [dpr 2] 입력칸에서 누른 Space는 입력칸에 들어가고 화면 이동 준비를 하지 않는다 :: {"ti":" "}

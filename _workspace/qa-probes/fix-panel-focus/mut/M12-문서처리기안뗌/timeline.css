@@ -1,0 +1,194 @@
+/*
+ * 레이어 패널과 타임라인의 배치.
+ * 공통 모양(패널, 버튼, 입력칸, 켜짐·오류 표시)은 shell.css가 정의하므로 여기서는 이 두 패널 요소의 배치만 정한다.
+ * 색은 계약 UI_THEME_VARS에 있는 변수만 쓰고, 변수 값은 정의하지 않는다.
+ */
+
+/* ── 레이어 패널 ───────────────────────────── */
+
+.pxe-layers-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pxe-gap);
+  min-width: 0;
+}
+
+.pxe-layer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.pxe-layer-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pxe-gap);
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--pxe-border);
+  border-radius: var(--pxe-radius);
+  background: var(--pxe-panel-2);
+  color: var(--pxe-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* 활성 행은 테두리를 강조색으로 바꿔 목록에서 바로 찾게 한다 */
+.pxe-layer-row[aria-selected='true'] {
+  border-color: var(--pxe-accent);
+}
+
+.pxe-layer-visible {
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--pxe-accent);
+  cursor: pointer;
+}
+
+.pxe-layer-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 숨긴 레이어는 이름을 흐리게 하고 줄을 그어 그리지 못하는 상태임을 보인다 */
+.pxe-layer-row.pxe-layer-hidden .pxe-layer-name {
+  color: var(--pxe-muted);
+  text-decoration: line-through;
+}
+
+.pxe-layer-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+
+.pxe-layer-badge {
+  flex: 0 0 auto;
+  font-family: var(--pxe-mono);
+  font-size: 11px;
+  color: var(--pxe-warn);
+}
+
+.pxe-layer-opacity {
+  align-items: center;
+}
+
+.pxe-layer-opacity-label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--pxe-gap);
+  min-width: 0;
+  color: var(--pxe-muted);
+}
+
+.pxe-layer-opacity-range {
+  flex: 1 1 auto;
+  min-width: 60px;
+  accent-color: var(--pxe-accent);
+}
+
+.pxe-layer-opacity-value {
+  flex: 0 0 auto;
+  min-width: 3.5em;
+  text-align: right;
+  font-family: var(--pxe-mono);
+  color: var(--pxe-text);
+}
+
+.pxe-layer-buttons {
+  flex-wrap: wrap;
+}
+
+/* ── 타임라인 ───────────────────────────── */
+
+.pxe-timeline-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pxe-gap);
+  min-width: 0;
+}
+
+.pxe-timeline-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pxe-gap);
+  min-width: 0;
+}
+
+/* 프레임이 많으면 칸 줄만 가로로 넘기고 조작 버튼은 제자리에 둔다 */
+.pxe-timeline-frames {
+  display: flex;
+  flex: 1 1 240px;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.pxe-timeline-cell {
+  display: inline-flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 40px;
+  padding: 2px 4px;
+  line-height: 1.1;
+}
+
+.pxe-timeline-num {
+  font-weight: 600;
+}
+
+.pxe-timeline-ms {
+  font-family: var(--pxe-mono);
+  font-size: 11px;
+  color: var(--pxe-muted);
+}
+
+.pxe-timeline-controls {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pxe-timeline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pxe-muted);
+  white-space: nowrap;
+}
+
+.pxe-timeline-duration {
+  width: 6em;
+  font-family: var(--pxe-mono);
+}
+
+.pxe-timeline-onion {
+  margin: 0;
+  accent-color: var(--pxe-accent);
+}
+
+.pxe-timeline-onion-count {
+  width: auto;
+}
+
+.pxe-timeline-play {
+  min-width: 4em;
+}
+
+.pxe-timeline-sep {
+  align-self: stretch;
+  width: 1px;
+  background: var(--pxe-border);
+}

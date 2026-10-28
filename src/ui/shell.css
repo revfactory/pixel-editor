@@ -1,0 +1,483 @@
+/*
+ * 화면 틀 배치와 공통 클래스(UI_CLASSES) 모양.
+ * 색·글꼴·간격은 shellApi.mount가 문서 루트에 지정하는 계약 변수(UI_THEME_VARS)를 var()로만 쓴다.
+ * 이 파일에서 변수 값을 다시 정의하지 않는다. 다른 UI 항목은 이 파일을 읽지 않고 계약 이름만 보고 같은 변수·클래스를 쓴다.
+ */
+
+:root {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--pxe-bg);
+  color: var(--pxe-text);
+  font-family: var(--pxe-font);
+  font-size: var(--pxe-font-size);
+}
+
+/* 모든 영역이 창 안에 들어가고, 넘치는 내용은 각 영역 안에서 스크롤한다 */
+body {
+  overflow: hidden;
+}
+
+/* hidden 속성이 display를 지정한 클래스(.pxe-row 등)에 덮이지 않게 한다. 배너·도구 옵션 숨김에 쓴다 */
+[hidden] {
+  display: none !important;
+}
+
+/* ───────────── 화면 배치 ───────────── */
+
+.pxe-shell {
+  display: grid;
+  /* 툴바 | 캔버스 영역(남는 폭 전부) | 오른쪽 패널 열 */
+  grid-template-columns: 120px minmax(0, 1fr) 280px;
+  /* 배너 | 메뉴 막대 | 가운데(남는 높이 전부) | 타임라인 | 상태 표시줄 */
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    'banner banner banner'
+    'menubar menubar menubar'
+    'toolbar canvas side'
+    'timeline timeline timeline'
+    'statusbar statusbar statusbar';
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#pxe-banner {
+  grid-area: banner;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--pxe-gap);
+  min-width: 0;
+  padding: var(--pxe-gap) 10px;
+  background: var(--pxe-panel-2);
+  border-bottom: 1px solid var(--pxe-accent);
+}
+
+#pxe-menubar {
+  grid-area: menubar;
+  min-width: 0;
+  background: var(--pxe-panel);
+  border-bottom: 1px solid var(--pxe-border);
+}
+
+#pxe-toolbar {
+  grid-area: toolbar;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--pxe-panel);
+  border-right: 1px solid var(--pxe-border);
+}
+
+#pxe-canvas-host {
+  grid-area: canvas;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pxe-canvas-bg);
+}
+
+/* 캔버스 실제 크기(canvas.width)가 영역 크기 계산에 끼어들지 않도록 영역에 겹쳐 꽉 채운다 */
+#pxe-canvas-host > canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+}
+
+#pxe-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pxe-gap);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--pxe-gap);
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--pxe-bg);
+  border-left: 1px solid var(--pxe-border);
+}
+
+/* 패널이 많아도 줄어들지 않고 세로 스크롤로 넘긴다 */
+#pxe-side > * {
+  flex: 0 0 auto;
+}
+
+#pxe-timeline {
+  grid-area: timeline;
+  min-width: 0;
+  max-height: 40vh;
+  padding: var(--pxe-gap);
+  overflow: auto;
+  background: var(--pxe-bg);
+  border-top: 1px solid var(--pxe-border);
+}
+
+#pxe-statusbar {
+  grid-area: statusbar;
+  min-width: 0;
+  background: var(--pxe-panel);
+  border-top: 1px solid var(--pxe-border);
+}
+
+/* ───────────── 공통 클래스(UI_CLASSES) ───────────── */
+
+.pxe-panel {
+  min-width: 0;
+  padding: var(--pxe-gap);
+  background: var(--pxe-panel);
+  border: 1px solid var(--pxe-border);
+  border-radius: var(--pxe-radius);
+}
+
+.pxe-panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pxe-gap);
+  margin: 0 0 var(--pxe-gap);
+  color: var(--pxe-muted);
+  font-size: calc(var(--pxe-font-size) - 1px);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pxe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pxe-gap);
+  min-width: 0;
+}
+
+.pxe-btn,
+.pxe-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 26px;
+  margin: 0;
+  padding: 3px 8px;
+  color: var(--pxe-text);
+  background: var(--pxe-panel-2);
+  border: 1px solid var(--pxe-border);
+  border-radius: var(--pxe-radius);
+  font: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pxe-icon-btn {
+  flex: 0 0 auto;
+  width: 26px;
+  padding: 0;
+  font-family: var(--pxe-mono);
+}
+
+.pxe-btn:hover:enabled,
+.pxe-icon-btn:hover:enabled {
+  background: var(--pxe-border);
+}
+
+.pxe-btn:disabled,
+.pxe-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pxe-input {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 26px;
+  margin: 0;
+  padding: 3px 6px;
+  color: var(--pxe-text);
+  background: var(--pxe-bg);
+  border: 1px solid var(--pxe-border);
+  border-radius: var(--pxe-radius);
+  font: inherit;
+  accent-color: var(--pxe-accent);
+}
+
+input[type='range'].pxe-input,
+input[type='checkbox'].pxe-input,
+input[type='radio'].pxe-input {
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+input[type='color'].pxe-input {
+  width: 36px;
+  padding: 1px;
+  cursor: pointer;
+}
+
+.pxe-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  vertical-align: middle;
+  border: 1px solid var(--pxe-border);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+/* 투명을 나타내는 체커보드. 불투명한 두 색 무늬라 아래 배경색이 비치지 않는다 */
+.pxe-checker {
+  background-color: var(--pxe-checker-a);
+  background-image: conic-gradient(
+    var(--pxe-checker-a) 0 25%,
+    var(--pxe-checker-b) 0 50%,
+    var(--pxe-checker-a) 0 75%,
+    var(--pxe-checker-b) 0
+  );
+  background-size: 8px 8px;
+}
+
+.pxe-warning {
+  display: block;
+  margin: 0;
+  padding: var(--pxe-gap) 8px;
+  color: var(--pxe-warn);
+  background: color-mix(in srgb, var(--pxe-warn) 10%, transparent);
+  border: 1px solid var(--pxe-warn);
+  border-radius: var(--pxe-radius);
+  line-height: 1.4;
+}
+
+.pxe-btn:focus-visible,
+.pxe-icon-btn:focus-visible,
+.pxe-input:focus-visible,
+.pxe-swatch:focus-visible {
+  outline: 2px solid var(--pxe-accent);
+  outline-offset: 1px;
+}
+
+/* 상태 클래스는 모양 클래스보다 뒤에 두어 같은 우선순위에서 이기게 한다 */
+.is-active {
+  border-color: var(--pxe-accent);
+  box-shadow: inset 0 0 0 1px var(--pxe-accent);
+}
+
+.pxe-btn.is-active,
+.pxe-icon-btn.is-active {
+  color: var(--pxe-accent);
+}
+
+.is-invalid {
+  border-color: var(--pxe-danger);
+  box-shadow: inset 0 0 0 1px var(--pxe-danger);
+}
+
+/* ───────────── 메뉴 막대 ───────────── */
+
+.pxe-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pxe-gap);
+  min-width: 0;
+  padding: var(--pxe-gap) 8px;
+}
+
+.pxe-menu-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pxe-menu-sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 2px 4px;
+  background: var(--pxe-border);
+}
+
+.pxe-menu-zoom {
+  min-width: 44px;
+  font-family: var(--pxe-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.pxe-menu-doc {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 0;
+  max-width: 30%;
+  margin-left: auto;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pxe-menu-doc-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pxe-menu-dirty {
+  color: var(--pxe-accent);
+}
+
+/* ───────────── 툴바 ───────────── */
+
+.pxe-toolbar-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--pxe-gap);
+}
+
+.pxe-toolbar-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pxe-toolbar-tool {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.pxe-toolbar-key {
+  color: var(--pxe-muted);
+  font-family: var(--pxe-mono);
+  font-size: calc(var(--pxe-font-size) - 2px);
+}
+
+.pxe-toolbar-tool.is-active .pxe-toolbar-key {
+  color: var(--pxe-accent);
+}
+
+.pxe-toolbar-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--pxe-border);
+}
+
+.pxe-toolbar-options > .pxe-panel-title {
+  margin: 0;
+}
+
+.pxe-toolbar-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pxe-toolbar-label {
+  color: var(--pxe-muted);
+  font-size: calc(var(--pxe-font-size) - 1px);
+}
+
+/* 툴바 폭(120px) 안에 버튼 네 개가 들어가도록 칸을 나눠 쓴다 */
+.pxe-toolbar-choices {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.pxe-toolbar-choices > .pxe-btn,
+.pxe-toolbar-choices > .pxe-icon-btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.pxe-toolbar-toggle {
+  justify-content: flex-start;
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.pxe-toolbar-empty {
+  margin: 0;
+  color: var(--pxe-muted);
+}
+
+/* ───────────── 상태 표시줄 ───────────── */
+
+.pxe-status {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 3px 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.pxe-status-seg {
+  flex: 0 0 auto;
+  padding: 0 8px;
+  border-right: 1px solid var(--pxe-border);
+}
+
+.pxe-status-tool {
+  min-width: 72px;
+}
+
+.pxe-status-coord {
+  min-width: 80px;
+  font-family: var(--pxe-mono);
+}
+
+.pxe-status-outside {
+  color: var(--pxe-muted);
+}
+
+.pxe-status-zoom,
+.pxe-status-frame,
+.pxe-status-selection {
+  min-width: 52px;
+  font-family: var(--pxe-mono);
+}
+
+.pxe-status-layer {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pxe-status-notice {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-right: 0;
+}

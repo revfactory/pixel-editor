@@ -1,0 +1,1945 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "items": [
+    {
+      "id": "core-foundation",
+      "wave": "W1",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/core/color.ts",
+        "src/core/buffer.ts",
+        "src/core/history.ts",
+        "src/core/color.test.ts",
+        "src/core/buffer.test.ts",
+        "src/core/history.test.ts"
+      ],
+      "summary": "colorApi, bufferApi, historyApi를 계약(src/core/types.ts)대로 구현했다. 수용 기준 15개는 테스트 43개로 검사하며, 각 기준 문장을 그대로 테스트 이름으로 쓴 테스트가 하나씩 있다. 기대값은 ASCII 격자로 직접 적었다. hash 기대값(6c1151a5, 523f1cb4, 9be17165)은 Python으로 따로 계산했고, 계산 코드는 FNV-1a 표준 시험값 'a'→e40c292c로 먼저 맞는지 확인했다. 테스트가 결함을 잡는지는 결함을 일부러 넣은 변형 4개로 확인했다(undo에서 cancel 순서 뒤바꿈, redo 목록 비우기 빠뜨림, paste가 같은 버퍼끼리 겹칠 때 원본을 떠 두지 않음, 끝난 트랜잭션의 restore가 셀을 되돌림). 네 번째 변형이 처음에는 통과해 commit 뒤 restore·cancel 검사를 추가했고, 지금은 네 변형 모두 테스트에서 실패한다.\n\n계약에 적히지 않은 동작은 다음과 같이 정했다.\n(1) buffer.create는 크기가 0 이상의 정수가 아니면 RangeError를 던진다. crop·paste는 좌표가 정수가 아니면 RangeError를 던진다. get·set은 정수가 아닌 좌표를 범위 밖으로 처리한다.\n(2) paste는 src와 dst가 같은 메모리를 쓰면 원본을 먼저 복사해 둔다.\n(3) historyApi.create의 limit은 1 이상의 정수여야 하며, 아니면 RangeError를 던진다.\n(4) 화소 명령의 apply·revert는 셀 객체를 붙잡아 두지 않고 레이어 id와 프레임 id로 셀을 찾는다. 셀을 모두 찾은 뒤에 paste하므로, 셀이 없어 실패해도 문서 일부만 바뀐 채로 남지 않는다. undo·redo는 revert·apply가 예외를 던지면 기록을 옮기지 않는다.\n(5) tx.snapshot()은 보관한 스냅샷 객체를 그대로 돌려준다. 펜이 획 도중 계속 부르기 때문에 매번 복사하지 않는다. 읽기 전용으로 써야 한다. snapshot()을 cel()보다 먼저 부르면 그때 뜬 사본을 그대로 쓴다.\n(6) 끝난 트랜잭션에서 restore·cancel은 아무것도 하지 않고 commit은 null을 돌려준다. cel()은 Error를 던진다.\n(7) 기록이 남지 않는 commit(null)은 redo 목록을 지우지 않는다.\n(8) 한 구독자가 예외를 던져도 나머지 구독자는 알림을 받고, 첫 예외를 마지막에 다시 던진다.\n(9) clear는 활성 트랜잭션을 건드리지 않는다.\n\n다음 항목 참고: 획 도중 실행 취소를 눌렀는데 기록이 비어 있으면, 트랜잭션은 취소되어 셀이 되돌아가지만 undo()가 false를 돌려주므로 히스토리 알림이 가지 않는다. core-actions의 edit.undo 처리에서 이 경우 store.notifyLivePixels() 등으로 화면을 다시 그리게 해야 한다(src/core/history.ts의 undo()).",
+      "verdict": {
+        "item_id": "core-foundation",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "(자체 검사 재실행) 소유 파일 타입 검사·테스트",
+            "passed": true,
+            "evidence": "node .claude/skills/editor-build/scripts/check-module.mjs <owns 6개> 출력: '== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)', 'Tests  43 passed (43)', '== 결과: 통과'. 전체 npx tsc --noEmit -p tsconfig.json도 exit=0, 출력 0줄"
+          },
+          {
+            "criterion": "parseHex('#0F8')는 {r:0,g:255,b:136,a:255}, parseHex('#08F8F8')는 {r:8,g:248,b:248,a:255}, parseHex('#08f8f880')의 a는 128이다",
+            "passed": true,
+            "evidence": "color.test.ts:6-13(기준 문장과 같은 이름, 기대값 리터럴) 통과. 구현 color.ts:16-31(3자리는 같은 숫자 두 개로 확장, 8자리면 알파). 변형 C1(#RGB를 '0'+d로 확장) 투입 시 1건 실패. 확인용 테스트 _workspace/qa-probes/core-foundation.probe.test.ts '수용 기준 값 그대로' 통과"
+          },
+          {
+            "criterion": "parseHex('08f8f8'), parseHex('#12345'), parseHex('#gg0000')은 null이다",
+            "passed": true,
+            "evidence": "color.test.ts:22-26 통과. 구현 color.ts:13 `if (!s.startsWith('#')) return null;`, :15 16진수 정규식, :33 길이 3·6·8 외 null. 변형 C4('#' 없이 허용) 투입 시 실패. 변형 C3('#' 검사만 제거)은 '08f8f8'이 slice 후 5자리라 테스트를 통과해 살아남았으나, 확인용 테스트에서 parseHex('0123')·('1234567')·('x08f8f8ff')가 실제 구현에서 null임을 확인(통과)"
+          },
+          {
+            "criterion": "toHex({r:8,g:248,b:248,a:255})는 '#08f8f8', a가 128이면 '#08f8f880'이고, 표본 색 6개에서 parseHex(toHex(c))가 c와 같다",
+            "passed": true,
+            "evidence": "color.test.ts:36-51(표본 6개: a=0,1,128,254,255 포함) 통과. 구현 color.ts:37-46 소문자 두 자리, 알파 'ff'면 6자리. 변형 C2(항상 8자리) 투입 시 2건 실패"
+          },
+          {
+            "criterion": "create(3,2)의 data 길이는 24이고 모두 0이다. get(buf,-1,0)과 get(buf,3,0)은 투명이고, 범위 밖 set은 false를 돌려주며 data를 바꾸지 않는다",
+            "passed": true,
+            "evidence": "buffer.test.ts:59-79 통과(내용 있는 격자 ['ABC','CBA']에 범위 밖 set 후 격자 그대로인지까지 확인). 구현 buffer.ts:18-20 inBounds, :31-47 get·set. 변형 B1(x <= width) 2건 실패, B9(범위 밖 set이 data에 씀) 1건 실패. 확인용 테스트에서 범위 밖 get 값이 계약 TRANSPARENT와 같음 확인"
+          },
+          {
+            "criterion": "2×1 버퍼 [A,B]를 scaleNearest(…,3)하면 6×3이 되고 모든 행에서 0~2열은 A, 3~5열은 B다. scale 0과 1.5는 RangeError를 던진다",
+            "passed": true,
+            "evidence": "buffer.test.ts:111-121 기대 격자 ['AAABBB','AAABBB','AAABBB'] 손으로 적음, 통과. 구현 buffer.ts:197 `!Number.isInteger(scale) || scale < 1` 이면 RangeError. 원 테스트의 1.5 검사는 2×1×1.5의 높이 1.5가 create에서 걸려 우연히 통과하는 구조(변형 B2 생존)라, 확인용 테스트로 2×2 버퍼에 1.5를 넣어 RangeError를 확인(통과)"
+          },
+          {
+            "criterion": "같은 두 버퍼의 diffRect는 null이고, (1,2)와 (3,0)만 다르면 {x:1,y:0,w:3,h:3}이다",
+            "passed": true,
+            "evidence": "buffer.test.ts:137-145 격자 ['A...','.B..','..C.'] 대 ['A..B','.B..','.AC.'](차이 (3,0),(1,2))로 {x:1,y:0,w:3,h:3} 확인, 통과. 구현 buffer.ts:164-194가 네 바이트 모두 비교(:181). 변형 B3(전체 영역 반환) 5건 실패. 확인용 테스트에서 모서리 두 화소 차이 시 전체 영역도 확인"
+          },
+          {
+            "criterion": "hash는 같은 내용에 같은 값, 바이트 하나가 다르면 다른 값을 돌려주며 소문자 16진수 8자리다",
+            "passed": true,
+            "evidence": "buffer.test.ts:163-185 통과. 기대값 6c1151a5·523f1cb4·9be17165를 Python으로 따로 계산해 일치 확인(같은 계산기로 'a'→e40c292c 표준값 확인). 너비 둘째 바이트가 0이 아닌 300×2 난수 버퍼도 Python 값 b2c8dc6c와 일치(확인용 테스트 통과). 구현 buffer.ts:62-77. 변형 B4(크기 생략) 1건, B8(대문자) 2건 실패"
+          },
+          {
+            "criterion": "일부가 범위 밖인 crop은 밖 부분이 투명이고, paste 'opaque-only'는 src 알파가 0인 위치의 dst 화소를 바꾸지 않는다",
+            "passed": true,
+            "evidence": "buffer.test.ts:195-208 crop {x:-1,y:1,w:3,h:3} → ['.CA','.BC','...'], opaque-only에서 RGB가 남은 알파 0 화소 z를 건너뛰고 반투명 h는 섞지 않고 덮어씀 → ['ABA','AAh'], 통과. 구현 buffer.ts:107-119, :140-149. 변형 B5(반투명도 건너뜀)·B6(알파 0도 복사)·B7(밖을 채움) 모두 실패. 같은 ArrayBuffer의 다른 구간끼리 겹친 paste도 확인용 테스트에서 원본 기준 복사 확인"
+          },
+          {
+            "criterion": "beginTransaction → cel()로 3화소를 바꿈 → commit 뒤 undoDepth 1이다. undo 뒤 셀이 작업 전 사본과 같고(equals), redo 뒤 작업 후 사본과 같다",
+            "passed": true,
+            "evidence": "history.test.ts:105-143 통과(undo·redo 두 번 반복, regions {x:1,y:0,w:3,h:3} 확인). 구현 history.ts:172-191(diffRect 영역의 before·after crop으로 명령 하나를 push(cmd,'commit')), :40-60(apply·revert가 id로 셀을 찾아 paste 'replace'). 변형 H9(셀 전체 기록)·H11(redo가 apply 안 함)·H13(before를 현재 셀에서 crop) 각각 3·5·7건 실패. 확인용 테스트에서 apply·revert 3회 교대 반복 결과가 같음 확인"
+          },
+          {
+            "criterion": "화소를 바꾸지 않고 commit하면 null을 돌려주고 undoDepth가 그대로다",
+            "passed": true,
+            "evidence": "history.test.ts:204-243 통과(cel만 받음, 바꿨다 같은 값으로 되돌림, 셀을 받지 않음 세 경우와 알림 없음). 구현 history.ts:188 `if (patches.length === 0) return null;`. 변형 H5 1건 실패"
+          },
+          {
+            "criterion": "cancel은 손댄 셀을 모두 스냅샷으로 되돌리고 기록을 남기지 않는다. restore 뒤에도 트랜잭션은 활성이고, 그 뒤 commit은 마지막 변경만 기록한다",
+            "passed": true,
+            "evidence": "history.test.ts:247-296 통과(두 프레임 셀 cancel 복원, restore 뒤 isActive true, commit regions가 마지막 변경 {x:2,y:1,w:1,h:1}만). 구현 history.ts:131-135, :167-171, :193-197. 변형 H6(restore가 종료)·H7(cancel이 복원 안 함) 실패"
+          },
+          {
+            "criterion": "undo 뒤 execute하면 canRedo가 false다",
+            "passed": true,
+            "evidence": "history.test.ts:335-346 통과. 구현 history.ts:101-105 record가 redoStack.length = 0, execute(:205-210)·push(:111-114) 모두 record 경유. 변형 H1 2건 실패"
+          },
+          {
+            "criterion": "limit 3인 히스토리에 명령 5개를 execute하면 undoDepth 3이고 가장 오래된 두 개는 되돌릴 수 없다",
+            "passed": true,
+            "evidence": "history.test.ts:365-385 통과(n5→n2까지만 되돌아가고 4번째 undo false). 구현 history.ts:104 `while (undoStack.length > limit) undoStack.shift();`. 변형 H2 실패. 확인용 테스트에서 revert 호출 순서 -5,-4,-3과 redo 후 undoDepth 3 확인"
+          },
+          {
+            "criterion": "onChange 구독자는 작업 순서대로 source 'commit', 'execute', 'undo', 'redo' 알림을 받고, 구독 해제 뒤에는 받지 않는다",
+            "passed": true,
+            "evidence": "history.test.ts:418-448 통과(change 객체 동일성, 해제 함수 두 번 호출, 남은 구독자는 계속 받음). 구현 history.ts:83-99 notify, :260-267 onChange. 변형 H3(commit을 execute로 알림)·H4(해제 무시) 실패"
+          },
+          {
+            "criterion": "트랜잭션이 활성일 때 undo()를 부르면 그 트랜잭션의 셀이 스냅샷으로 돌아간 뒤 직전 기록이 되돌려진다",
+            "passed": true,
+            "evidence": "history.test.ts:450-483 통과(획 B 스냅샷에 획 A 화소가 있어 순서가 뒤바뀌면 'A..'가 남는 구성, 알림 시점 셀이 '...'). 구현 history.ts:214 cancelActive()가 :218 cmd.revert(doc)보다 먼저. 변형 H8(cancel을 revert 뒤로) 실패"
+          },
+          {
+            "criterion": "(계약 준수) 계약 타입 사용, 경계의 any·as, owns 밖 변경, 같은 웨이브 import 금지, DOM 금지",
+            "passed": true,
+            "evidence": "color.ts:52 `export const colorApi: ColorApi`, buffer.ts:224 `bufferApi: BufferApi`, history.ts:272 `historyApi: HistoryApi`. grep으로 세 구현 파일과 테스트에 any·as 단언·@ts- 없음. history.ts:4-5는 같은 항목의 buffer와 types만 가져오고 documentApi를 쓰지 않음. DOM 식별자 grep 0건. 계약 파일 src/core/types.ts 수정 시각 Oct 13 13:39으로 이번 작업에서 바뀌지 않음. changed_files 6개가 owns와 일치"
+          },
+          {
+            "criterion": "(픽셀 정확성 규칙) 한 획 = 실행 취소 한 단계, RGBA 네 값 비교, 정수 배율·최근접 확대, 섞지 않는 붙여넣기",
+            "passed": true,
+            "evidence": "트랜잭션 commit이 여러 셀 변경을 명령 하나로 묶음(history.test.ts:145-179, undoDepth 1). colorApi.equals와 diffRect가 네 값 비교(color.ts:49, buffer.ts:181). scaleNearest가 정수 배율만 받고 화소 복제(buffer.ts:197-221). opaque-only가 섞지 않고 덮어씀(buffer.ts:140-148)"
+          },
+          {
+            "criterion": "(테스트 판별력) 결함을 넣은 변형을 테스트가 잡는가",
+            "passed": true,
+            "evidence": "소스 사본(_workspace/tmp/qa-mutants-core-foundation/)에 변형 28개를 하나씩 넣어 실행: 26개 실패로 잡힘, 2개(C3, B2) 생존. 결과 _workspace/tmp/qa-mutants-core-foundation/result.txt. 생존 2개는 실제 구현이 맞음을 확인용 테스트로 확인했고 minor로 기록"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/core/history.ts",
+            "line": 214,
+            "problem": "계약 변경 필요(또는 core-actions 명세 보완). undo()·redo()가 활성 트랜잭션을 cancel해 셀 화소를 되돌리지만, 되돌릴 기록이 없으면 false만 돌려주고 알림을 보내지 않는다. 계약의 HistorySource에 cancel이 없어 이 화소 변경을 알릴 방법이 없다. 빈 기록에서 획 도중 Ctrl+Z를 누르면 셀은 원래대로 돌아갔는데 캔버스에는 획이 그대로 보인다. 확인용 테스트 '활성 트랜잭션 + 빈 기록에서 undo'로 재현했다. W3 core-actions 명세(edit.undo·redo, tool.select의 트랜잭션 cancel)에는 이 처리가 없다. 구현 담당이 summary에 이미 적어 둔 내용이다",
+            "fix_hint": "core-actions의 edit.undo·edit.redo·tool.select에서 호출 전 store.history.activeTransaction()이 null이 아니었고 호출 뒤 비활성이 되었으면 store.notifyLivePixels()를 부르도록 core-actions 명세와 수용 기준에 추가한다. 히스토리 쪽에서 해결하려면 계약에 cancel 알림(source 추가 등)을 정의해야 한다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/history.ts",
+            "line": 162,
+            "problem": "tx.snapshot()이 내부에 보관한 스냅샷 객체를 그대로 돌려준다. 호출한 쪽이 이 버퍼를 고치면 이후 restore·cancel·commit 결과가 틀어진다. 확인용 테스트에서 돌려받은 스냅샷에 set한 뒤 restore하면 고친 값이 셀에 써지는 것을 확인했다. 계획상 소비자(tools-paint의 rasterApi.restore, tools-shape-select 이동 도구의 crop)는 읽기만 하므로 지금은 동작에 영향이 없다",
+            "fix_hint": "계약 types.ts:233 Transaction.snapshot 주석에 '돌려준 버퍼는 읽기 전용이다(고치지 않는다)'를 적어 W2 도구 구현 담당이 같은 약속을 따르게 한다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/color.test.ts",
+            "line": 22,
+            "problem": "'#'이 없으면 null' 규칙을 테스트가 가려내지 못한다. '08f8f8'은 앞 글자를 떼면 5자리라 '#' 검사(color.ts:13)를 지워도 null이 되어, 그 검사만 지운 변형 C3이 43개 테스트를 모두 통과했다. 구현 자체는 맞다(확인용 테스트에서 '0123', '1234567'이 null)",
+            "fix_hint": "color.test.ts의 계약 밖 형식 목록(29행)에 '0123', '1234567', 'x08f8f8ff'처럼 앞 글자를 떼면 유효한 16진수가 되는 입력을 추가한다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/buffer.test.ts",
+            "line": 118,
+            "problem": "scale 1.5 RangeError 검사가 2×1 버퍼를 쓰므로 결과 높이 1.5가 create의 크기 검사에 걸려 통과한다. scaleNearest의 정수 검사(buffer.ts:197)를 지운 변형 B2가 살아남았다. 구현 자체는 맞다(확인용 테스트에서 2×2 버퍼에 1.5를 넣으면 RangeError)",
+            "fix_hint": "buffer.test.ts:118에 bufferApi.scaleNearest(bufferApi.create(2, 2), 1.5)처럼 결과 크기가 정수가 되는 경우의 RangeError 검사를 추가한다"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-document",
+      "wave": "W1",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/core/document.ts",
+        "/Users/robin/Downloads/pixel-editor/src/core/composite.ts",
+        "/Users/robin/Downloads/pixel-editor/src/core/document.test.ts",
+        "/Users/robin/Downloads/pixel-editor/src/core/composite.test.ts"
+      ],
+      "summary": "documentApi(document.ts)와 compositeApi(composite.ts)를 계약대로 구현했다. buffer.ts는 import하지 않고 버퍼를 직접 만든다. DOM, any, 타입 단언은 쓰지 않았다. 수용 기준 12개는 테스트 이름에 문장 그대로 넣었고, 가장자리 사례를 더해 테스트는 모두 27개다. 가장자리 사례는 1×1·512 문서, NaN 크기, 다중 프레임 선택, 레이어 순서 뒤집기, 범위 밖 frameIndex, opacity 0이다. 화소 기대값은 ASCII 범례 격자와 손으로 계산한 값으로 적었다. 계약 주석에 없어 내가 정한 동작은 다음과 같다. (1) create는 name을 trim하고, 빈 문자열이면 DEFAULT_DOC_NAME을 쓴다. palette 옵션도 새 배열과 새 색 객체로 복사한다. (2) getCel은 레이어가 없거나, 프레임이 doc.frames에 없거나, Map에 셀이 없으면 Error를 던진다. celAt은 정수가 아니거나 범위 밖인 인덱스에 Error를 던진다. (3) validate는 계약에 적힌 항목을 모두 검사하고 다섯 가지를 더 본다. 셀 data 길이 불일치, 두 셀이 같은 Uint8ClampedArray를 함께 쓰는 경우(duplicateFrame 등에서 clone을 빠뜨리는 실수를 잡는다), 없는 프레임의 셀이 Map에 남은 경우, 팔레트 채널이 0~255 정수가 아닌 경우, 태그 구간이 프레임 범위를 벗어난 경우다. 프레임 id가 중복되면 한 번만 알린다. 위반마다 마침표로 끝나는 한국어 문장 하나를 돌려준다. (4) blendOver는 계약 공식을 같은 계산 순서로 옮겼고, 대입 전에 Math.round를 적용한다. Uint8ClampedArray에 바로 넣으면 .5가 짝수 쪽으로 반올림되기 때문이다(126.5가 126이 된다). 이 동작은 '126.5는 127' 테스트로 고정했다. 이 밖에 opacity가 NaN이거나 0 이하면 아무것도 하지 않고, 1을 넘으면 1로 자르며, 크기가 다른 버퍼에는 Error를 던진다. (5) compositeFrame은 documentApi.getCel로 셀을 읽는다(같은 항목 안의 import다). 그래서 셀이 빠진 문서에는 Error를 던지고, 범위 밖 frameIndex에도 Error를 던진다. 반투명 위 반투명 합성 기대값 (170,0,85,192)는 손 계산으로 구했다.",
+      "verdict": {
+        "item_id": "core-document",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "자체 검사 재실행(check-module.mjs, 소유 파일 4개)",
+            "passed": true,
+            "evidence": "직접 실행한 출력: '== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)', 'Test Files 2 passed (2) / Tests 27 passed (27)', '== 결과: 통과'. --reporter=verbose로 다시 돌려도 27개 모두 ✓"
+          },
+          {
+            "criterion": "create({width:32,height:32})는 레이어 1개(id 'l1', 이름 '레이어 1', visible true, opacity 1), 프레임 1개(id 'f1', duration 100), 길이 4096이고 모두 0인 셀, DEFAULT_PALETTE와 같은 값의 팔레트, 빈 tags를 가진 문서를 만들고 validate 결과가 []이다",
+            "passed": true,
+            "evidence": "src/core/document.test.ts:36 ✓. 단언은 :41-47(레이어 1개, l1, '레이어 1', true, 1, frames toEqual [{id:'f1',duration:100}]), :55-56(data.length 4096, every 0), :57(palette toEqual DEFAULT_PALETTE), :59(tags []), :60(validate []). 구현은 document.ts:58-73"
+          },
+          {
+            "criterion": "create로 만든 문서의 팔레트를 고쳐도 DEFAULT_PALETTE는 바뀌지 않는다",
+            "passed": true,
+            "evidence": "document.test.ts:63 ✓. :67-68에서 배열과 색 객체마다 not.toBe를 확인하고, :69-73에서 대입·push·splice 뒤에 DEFAULT_PALETTE toEqual(before), 길이 15를 확인한다. 구현은 document.ts:70 `(opts.palette ?? DEFAULT_PALETTE).map(copyColor)`. 프로브 core-document.probe.test.ts에서 두 문서가 색 객체를 공유하지 않는 것도 통과"
+          },
+          {
+            "criterion": "create에 width 0, 513, 31.5를 넣으면 각각 RangeError를 던진다",
+            "passed": true,
+            "evidence": "document.test.ts:76 ✓. :77-79에서 세 값마다 toThrow(RangeError). 구현은 document.ts:36-38 isDocSize(Number.isInteger && 1~512)와 :49-54 RangeError"
+          },
+          {
+            "criterion": "레이어 id가 l1, l3인 문서에서 uniqueId(doc,'l')는 'l2'다",
+            "passed": true,
+            "evidence": "document.test.ts:104 ✓. :106-108에서 l3를 넣고 toBe('l2'). 구현은 document.ts:113-118(1부터 올라가며 쓰이지 않은 가장 작은 n)"
+          },
+          {
+            "criterion": "makeLayer는 문서의 프레임 수만큼 투명 셀을 가진 레이어를 만들고 doc.layers는 바꾸지 않는다",
+            "passed": true,
+            "evidence": "document.test.ts:152 ✓. 프레임 3개 문서에서 :160-161(doc.layers 참조와 길이 1 유지), :166(keys f1,f2,f3), :167-171(셀마다 3×2, 길이 24의 0 버퍼), :174(버퍼 3개가 서로 다름). 구현은 document.ts:120-124"
+          },
+          {
+            "criterion": "clone한 문서의 셀 화소를 바꿔도 원본 셀 data는 바뀌지 않는다",
+            "passed": true,
+            "evidence": "document.test.ts:181 ✓. :189-190에서 사본 셀 두 개를 칠한 뒤 :191 원본 data toEqual(originalBytes), :192 원본 l2/f2 화소 [0,0,0,0]. 구현은 document.ts:27-29 copyCel(new Uint8ClampedArray)와 :132-136"
+          },
+          {
+            "criterion": "셀 하나를 Map에서 지운 문서, 셀 크기가 다른 문서, duration이 5인 프레임이 있는 문서에 validate를 실행하면 각각 빈 배열이 아니다",
+            "passed": true,
+            "evidence": "document.test.ts:222 ✓. :224-228 셀 누락은 1건이고 문장에 l2·f1 포함, :231-232 3×3 셀은 1건, :235-236 duration 5는 1건. 구현은 document.ts:177-185, :164-168"
+          },
+          {
+            "criterion": "getCel과 celAt에 없는 id나 범위 밖 인덱스를 넣으면 Error를 던진다",
+            "passed": true,
+            "evidence": "document.test.ts:135 ✓. :137-143 없는 레이어·프레임 id, 인덱스 2/-1/0.5마다 toThrow(Error), :145-147 Map에서 셀을 지운 경우도 Error. 구현은 document.ts:89-111"
+          },
+          {
+            "criterion": "불투명 빨강 레이어(아래)와 불투명 파랑 레이어(위)를 합성하면 파랑이고, 위 레이어를 숨기면 빨강이다",
+            "passed": true,
+            "evidence": "src/core/composite.test.ts:75 ✓. :79 toRows가 ['bbb','bbb'], :81-82 visible=false 뒤 ['rrr','rrr']. :85 테스트는 순서를 뒤집어 0번이 맨 아래임을 확인한다. 구현은 composite.ts:46-48(layers 배열 순서대로 쌓고 숨김·opacity≤0은 건너뜀)"
+          },
+          {
+            "criterion": "아래 (0,0,255,255) 위에 opacity 0.5인 레이어의 (255,0,0,255)를 합성하면 (128,0,128,255)다",
+            "passed": true,
+            "evidence": "composite.test.ts:97 ✓. :103 px toEqual [128,0,128,255]. 기대값은 범례 주석(:17)의 손 계산(127.5→128)이고 구현 식을 그대로 쓰지 않았다. 독립 프로브(_workspace/qa-probes/core-document.probe.test.ts, BigInt 유리수로 계약 공식 계산)에서 이 값이 같고, 37,908건 표본 가운데 37,868건이 정확히 일치했다"
+          },
+          {
+            "criterion": "빈 바탕 위에 (255,0,0,128) 화소를 opacity 1로 합성하면 (255,0,0,128) 그대로다",
+            "passed": true,
+            "evidence": "composite.test.ts:107 ✓. :111 px toEqual [255,0,0,128], :112 투명 화소 '.' 유지. 구현 composite.ts:26-35에서 dstA=0이면 outA=srcA라 RGB가 그대로 남는다"
+          },
+          {
+            "criterion": "모든 레이어를 숨긴 프레임의 합성 결과는 모두 투명이고, compositeFrame 실행 전후 셀 data는 같다",
+            "passed": true,
+            "evidence": "composite.test.ts:115 ✓. :124-127 숨김 결과가 전부 0이고 셀 두 개가 사본과 같다. :130-136 실제로 섞는 경우(opacity 0.5)에도 셀이 바뀌지 않고 결과 data는 셀과 다른 객체다. 프로브에서 결과를 고쳐도 셀 알파가 0으로 유지되는 것을 확인했다"
+          },
+          {
+            "criterion": "계약 준수: types.ts의 DocumentApi·CompositeApi 타입을 그대로 쓰고 any·as 단언이 없다",
+            "passed": true,
+            "evidence": "document.ts:210 `export const documentApi: DocumentApi`, composite.ts:53 `export const compositeApi: CompositeApi`. 소유 파일 4개에 `as `, `: any`, `@ts-`, `!.` grep 결과가 0건(exit=1)이다. import는 ./types와 ./document뿐이고 buffer.ts는 쓰지 않는다(명세대로)"
+          },
+          {
+            "criterion": "owns 밖 파일 변경 없음",
+            "passed": true,
+            "evidence": "changed_files 4개가 owns와 같다. 같은 시각에 바뀐 다른 파일(history.ts·buffer.ts·color.ts→core-foundation, raster.ts→core-raster, base64.ts·png.ts→io-png, viewport.ts→render-viewport)은 계획상 다른 W1 항목 소유다"
+          },
+          {
+            "criterion": "픽셀 정확성 규칙: premultiply 없는 합성, Math.round 고정, DOM 미사용",
+            "passed": true,
+            "evidence": "composite.ts:26-35는 premultiply하지 않은 값으로 계약 식을 계산하고 대입 전에 Math.round를 적용한다. 반올림은 composite.test.ts:171 '126.5는 127' 테스트로 고정되어 있다. 소유 파일에서 window·canvas·ImageData grep 결과는 0건이다(tsconfig lib에 DOM이 있어 타입 검사로는 잡히지 않으므로 grep으로 확인)"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/core/composite.ts",
+            "line": 25,
+            "problem": "주석(:25)은 '부동소수 오차로 반올림 경계 값이 달라지지 않게' 한다고 하지만, 정확한 값이 .5인 경계에서 1 작게 반올림되는 경우가 있다. 프로브 core-document-mismatch.probe.test.ts에서 306,000건 중 345개 채널 값이 1씩 달랐다. 예: opacity 0.5, src (0,255,0,255), dst (0,0,255,200)일 때 정확한 outA×255는 227.5라 228이어야 하는데 227이 나온다(0.5+0.392…=0.89215…, ×255=227.49999999999997). 내보내기·스포이트·어니언 스킨이 모두 compositeFrame을 거치므로 앱 안에서는 값이 일관되고, 차이도 최대 1이다.",
+            "fix_hint": "알파를 0~255 단위로 계산하거나(srcA255 = sa×op, outA255 = srcA255 + da×(255−srcA255)/255), Math.round 전에 1e-9 정도의 보정값을 더해 경계 오차를 흡수한다. composite.test.ts에 'opacity 0.5, (0,255,0,255) over (0,0,255,200) → 알파 228' 사례를 추가한다. 지금 동작을 유지한다면 :25 주석을 사실에 맞게 고친다."
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/composite.ts",
+            "line": 35,
+            "problem": "결과 알파가 반올림으로 0이 되어도 RGB가 남는다. 빈 바탕에 (255,10,20,1)을 opacity 0.49로 합성하면 (255,10,20,0)이 된다(프로브 출력, compositeFrame도 같음). 계약의 투명 표현 TRANSPARENT=(0,0,0,0)과 바이트가 달라진다. 알파 1~2 화소는 도구가 만들지 않아 프로젝트 파일을 불러올 때만 생길 수 있으므로 화면에는 영향이 없다.",
+            "fix_hint": "d[i+3]을 계산한 뒤 그 값이 0이면 RGB도 0으로 둔다(sa===0 분기와 같은 처리). 이 사례를 blendOver 테스트에 추가한다."
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/document.ts",
+            "line": 171,
+            "problem": "validate가 계약 주석(types.ts:622)에 없는 규칙 5가지를 위반으로 낸다. 셀 버퍼 공유, Map에 남은 다른 프레임 셀, data 길이, 팔레트 채널, 태그 구간이다. core-actions(document.replace)와 io-project-palette(불러오기)는 validate 결과가 []일 때만 문서를 받으므로, 계약만 읽은 W2 구현 담당이 빠진 셀을 투명 버퍼 하나로 함께 채우면 불러오기가 거부된다. 규칙 자체는 아키텍처 문서 104줄(셀 조밀 저장, 프레임 명령이 cels를 함께 고침)과 맞다.",
+            "fix_hint": "소스는 그대로 둔다. 계약 주석 보완이 필요하다: 오케스트레이터가 설계 담당에게 넘겨 types.ts:622 validate 주석에 추가 규칙 5가지(특히 '셀마다 별도 버퍼', '문서에 없는 프레임의 셀이 남지 않음')를 적게 하고, io-project-palette·core-commands-store 구현 담당에게 알린다."
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-raster",
+      "wave": "W1",
+      "rounds": 1,
+      "status": "blocked",
+      "impl": {
+        "item_id": "core-raster",
+        "status": "blocked",
+        "changed_files": [
+          "src/core/raster.test.ts"
+        ],
+        "self_check": {
+          "passed": true,
+          "output_tail": "== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)\n== 테스트: 통과 (src/core/raster.test.ts)\n\n RUN  v5.0.4 /Users/robin/Downloads/pixel-editor\n\n Test Files  1 passed (1)\n      Tests  36 passed (36)\n   Duration  495ms\n== 결과: 통과 (exit=0)"
+        },
+        "contract_change_requests": [
+          {
+            "file": "src/core/types.ts",
+            "change": "RasterApi.createPixelPerfect(): PixelPerfectFilter를 createPixelPerfect(mirrorAxis2: number | null): PixelPerfectFilter로 바꾼다. 주석: 'mirrorAxis2는 같은 획의 plot·restore에 넘기는 PlotOptions.mirrorAxis2와 같은 값이다. L자 모서리 b를 뺄 때, 새 점 c까지 넣은 뒤 남은 점에 b 또는 그 대칭 점 (mirrorAxis2 - b.x, b.y)가 있으면 remove를 null로 둔다.' PixelPerfectFilter.push 주석에도 '대칭을 켜면 remove는 restore(같은 PlotOptions)로 되돌려도 남은 점과 그 대칭 화소를 지우지 않는 점만 알린다. 그래서 획 결과는 언제나 points()를 한 번에 plot한 결과와 같다'를 더한다.",
+            "reason": "QA major 지적(raster.ts:242)이 그대로 재현된다. 8×4, mirrorAxis2 7에서 (3,0)→(4,0)→(4,1) 획을 add=plot, remove=restore로 처리하면 (3,1),(4,1)만 남는다. 기대값은 (3,0),(4,0),(3,1),(4,1)이다(_workspace/qa-probes/core-raster.probe.test.ts). 지금 계약의 createPixelPerfect()에는 인자가 없고 push는 Point만 받으며 restore는 획을 모르기 때문에, 필터도 restore도 대칭 축을 알 수 없다. 그러니 소유 파일 안에서는 고칠 방법이 없다. 변경안 (A)는 _workspace/tmp/core-raster-fixA/fixA.proto.test.ts로 시제품을 만들어 확인했다. 무작위 획 12000개(축 null·홀수·짝수, clip 있음·없음 6가지 조합)에서 불일치가 0건이었다. 판정할 때 c도 넣어야 한다. 이유: c가 mirror(b)인 경우가 있다. 예를 들어 axis2 7에서 (3,1)→(3,0)→(4,0)이면 b=(3,0)이고 c=(4,0)=mirror(b)라서 b는 칠한 채로 남아야 한다. 덧붙여, 매개변수가 없는 지금 구현도 바뀐 계약 타입에 그대로 대입되므로 타입 검사로는 미구현을 잡지 못한다. 계약을 바꾼 뒤 이 항목을 다시 실행해야 한다."
+          },
+          {
+            "file": "_workspace/01_architect_plan.json",
+            "change": "tools-paint spec의 펜·지우개 설명에 'rasterApi.createPixelPerfect(mirrorAxis2)를 PlotOptions와 같은 mirrorAxis2 값(down 시점 값으로 고정)으로 만든다'를 넣는다. 수용 기준에는 '대칭과 픽셀 퍼펙트를 켠 8×4 문서에서 (3,0)→(4,0)→(4,1) 획이면 (3,0),(4,0),(3,1),(4,1)이 칠해진다'를 더한다. core-raster 수용 기준에는 'createPixelPerfect(7)에 (3,0),(4,0),(4,1)을 넣고 add는 plot, remove는 restore(mirrorAxis2 7)로 처리하면 8×4 버퍼에서 (3,0),(4,0),(3,1),(4,1)이 칠해지고, (3,1),(3,0),(4,0)도 같은 네 화소다'와 'createPixelPerfect(null)은 지금 규칙과 같다'를 더한다.",
+            "reason": "계약 변경안 (A)를 소비하는 쪽과 검증 기준을 맞추기 위해서다. QA가 낸 대안 (B)는 계약은 그대로 두고 펜이 restore한 뒤 대칭 점을 다시 plot하게 하는 방식이다. 이 방식이면 펜과 지우개가 같은 보정 코드를 따로 가져야 하고, '획 결과 = points()를 칠한 결과'라는 조건이 두 모듈에 나뉜다. 그래서 (A)를 권한다. 어느 쪽으로 할지는 설계 담당이 정한다."
+          }
+        ],
+        "summary": "major 지적(대칭과 픽셀 퍼펙트를 함께 켠 획에서 남아야 할 화소가 지워짐)은 실제로 재현되며, 지적 내용도 맞다. 지금 계약에서는 필터(createPixelPerfect, push)와 restore 어느 쪽도 대칭 축을 받지 않는다. 그래서 src/core/raster.ts만 고쳐서는 해결할 수 없어 blocked로 반환한다. 권하는 변경안 (A)는 createPixelPerfect(mirrorAxis2)로 바꾸고, c까지 넣은 남은 점에 b나 mirror(b)가 있으면 remove를 null로 두는 것이다. 이 안은 _workspace/tmp/core-raster-fixA/fixA.proto.test.ts에서 무작위 획 12000개, 불일치 0건으로 확인했다. 계약에 반영되면 raster.ts:219-247과 테스트를 바로 고칠 수 있다. 다만 매개변수가 없는 지금 구현도 바뀐 계약 타입에 대입되므로, 계약을 바꾼 뒤에는 이 항목을 반드시 다시 실행해야 한다. minor 지적은 고쳤다. src/core/raster.test.ts의 line 묶음에 손으로 따라가 적은 기대값 테스트를 더했다. line({0,0},{3,4})는 [(0,0),(1,1),(2,2),(2,3),(3,4)]이고, 반대 방향은 [(3,4),(2,3),(1,2),(1,1),(0,0)]이다. raster.ts:43을 'e2 > dy'로 바꾼 사본(_workspace/tmp/core-raster-mut2)에서 이 테스트가 실패해, 변이를 잡는 것도 확인했다. raster.ts는 바꾸지 않았다. 자체 검사 결과는 타입 오류 0건, 테스트 36개 통과, exit 0이다."
+      },
+      "verdict": {
+        "item_id": "core-raster",
+        "verdict": "fail",
+        "checks": [
+          {
+            "criterion": "자체 검사 재실행(타입 검사·테스트)",
+            "passed": true,
+            "evidence": "node .claude/skills/editor-build/scripts/check-module.mjs src/core/raster.ts src/core/raster.test.ts → '== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)', 'Tests  35 passed (35)', '== 결과: 통과', exit=0. npx tsc --noEmit -p tsconfig.json도 exit 0"
+          },
+          {
+            "criterion": "line({x:0,y:0},{x:3,y:1})은 [(0,0),(1,0),(2,1),(3,1)]을 이 순서로 돌려준다",
+            "passed": true,
+            "evidence": "raster.test.ts:86 toEqual로 순서까지 비교. 기대값은 손으로 적은 배열이고, algorithms.md 2절 의사 코드를 손으로 따라가도 같은 값이다. QA 확인용 _workspace/qa-probes/core-raster.probe.test.ts '수용 기준 독립 재확인'에서 map(k) 비교로 재확인 통과. raster.ts:29-51은 의사 코드와 줄 단위로 같다(43행 'if (e2 >= dy)', 47행 'if (e2 <= dx)')"
+          },
+          {
+            "criterion": "line(a, a)는 점 a 하나만, line({x:0,y:0},{x:0,y:4})는 (0,0)~(0,4) 다섯 점을 돌려준다",
+            "passed": true,
+            "evidence": "raster.test.ts:122-131 두 경우를 toEqual로 비교. 확인용 테스트에서 (2,2)→(2,2)='2,2', (0,0)→(0,4) 다섯 점 재확인 통과"
+          },
+          {
+            "criterion": "rect({0,0},{3,3},false)는 테두리 12점, filled면 16점이며 a와 b를 바꿔 넣어도 같은 점 집합이다",
+            "passed": true,
+            "evidence": "raster.test.ts:150-171 toHaveLength(12)/(16), ASCII 격자 비교, a·b 교환과 반대 대각선 두 점 지정 시 sortedKeys 비교. shape 도우미(58-69행)가 중복 점이 있으면 실패하므로 중복 없음도 함께 검사한다"
+          },
+          {
+            "criterion": "ellipse({0,0},{3,3},false)는 x→3-x, y→3-y 반사에 각각 같은 집합, 모두 상자 안, 각 행에 점이 있음. 5×3 상자도 좌우·상하 대칭",
+            "passed": true,
+            "evidence": "raster.test.ts:191-214 손으로 적은 격자('.##.','#..#','#..#','.##.' / '.###.','#...#','.###.')와 반사 집합 비교, 행별 존재 검사. 확인용 테스트 '타원 전수 조사 1~64'에서 64×64까지 모든 상자의 중복·상자 밖·좌우·상하 대칭·빈 행·빈 열·테두리 8연결 끊김 위반 0건"
+          },
+          {
+            "criterion": "ellipse({0,0},{0,4},false)처럼 너비가 1이면 상자 안 5점을 모두 돌려준다",
+            "passed": true,
+            "evidence": "raster.test.ts:262-269 toHaveLength(5)와 격자 비교, 높이 1과 1×1도 검사. 구현 raster.ts:159 'if (box.x1 === box.x0 || box.y1 === box.y0) return allInBox(box)'"
+          },
+          {
+            "criterion": "ellipse(…,true)는 같은 상자의 false 결과를 모두 포함하고 각 행의 점이 끊김 없이 이어진다",
+            "passed": true,
+            "evidence": "raster.test.ts:271-306 4×4·5×3 격자 비교와 상자 8종에서 포함·행 연속 검사. 확인용 테스트 1~64 전수 조사에서 '채움이 테두리를 포함하지 않음'·'채움 행 끊김' 0건"
+          },
+          {
+            "criterion": "constrainSquare({0,0},{5,-2})는 (5,-5), constrainSquare({2,2},{0,3})는 (0,4)다",
+            "passed": true,
+            "evidence": "raster.test.ts:331-334 toEqual. 변이(raster.ts:186 'dx < 0' → 'dx <= 0')를 사본에 적용하면 이 파일 테스트 1건이 실패해 테스트가 부호 처리를 잡는다(_workspace/tmp/core-raster-mut/M7_square_sign)"
+          },
+          {
+            "criterion": "stamp({5,5},1)은 [(5,5)], 크기 2는 {5,6}, 크기 3은 {4,5,6}, 크기 4는 {4,5,6,7}인 정사각형",
+            "passed": true,
+            "evidence": "raster.test.ts:344-358 크기별 기대 집합을 손으로 적은 범위 배열로 만들어 비교. raster.ts:196 'lo: -Math.floor((size - 1) / 2), hi: Math.ceil((size - 1) / 2)'는 계약 주석 식과 같다. 짝수 기준 화소를 반대로 둔 변이(M1_stamp_even)에서 테스트 3건 실패"
+          },
+          {
+            "criterion": "mirror({2,0},7)은 (5,0), mirror({3,0},6)은 (3,0)이다",
+            "passed": true,
+            "evidence": "raster.test.ts:362-366 toEqual. raster.ts:212 '{ x: axis2 - p.x, y: p.y }'"
+          },
+          {
+            "criterion": "createPixelPerfect에 (0,0),(1,0),(1,1),(2,1),(2,2)를 넣고 add는 plot, remove는 restore로 처리하면 최종 화소는 (0,0),(1,1),(2,2)",
+            "passed": true,
+            "evidence": "raster.test.ts:370-410 push 결과 5개, 버퍼 격자('#...','.#..','..#.','....'), points()를 모두 비교. 확인용 테스트 '대칭 없음: 무작위 획 500개'에서 필터+plot+restore 결과가 points()를 한 번에 칠한 결과와 500건 모두 같다"
+          },
+          {
+            "criterion": "createPixelPerfect에 직전과 같은 점을 넣으면 add와 remove가 모두 null이다",
+            "passed": true,
+            "evidence": "raster.test.ts:436-446 두 번 연속 같은 점에서 {add:null, remove:null}. raster.ts:228. 이 반환을 바꾼 변이(M11_pp_dup)에서 테스트 1건 실패"
+          },
+          {
+            "criterion": "8×8 버퍼에 mirrorAxis2 7로 (1,1)을 plot하면 (1,1)과 (6,1), clip {0,0,4,8}을 더하면 (1,1)만",
+            "passed": true,
+            "evidence": "raster.test.ts:472-505 8행 격자 비교와 경계 사각형 {1,1,6,1}, {1,1,1,1} 확인. clip 경계 비교를 바꾼 변이(M3_clip_edge)에서 테스트 1건 실패"
+          },
+          {
+            "criterion": "캔버스 밖 점만 plot하면 버퍼가 바뀌지 않고 null을 돌려준다",
+            "passed": true,
+            "evidence": "raster.test.ts:528-552 네 방향 밖 점, 크기 4 브러시 전체가 밖인 경우, 대칭 점까지 밖인 경우 모두 null과 버퍼 불변(data 비교). raster.ts:284, 304"
+          },
+          {
+            "criterion": "불투명 색으로 line({0,0},{7,5})의 점을 plot한 버퍼에는 알파 1~254 화소가 없다",
+            "passed": true,
+            "evidence": "raster.test.ts:609-622 알파 분포를 세어 partial 0, opaque 8(점 수 max(7,5)+1과 같음). raster.ts:311-316은 색을 섞지 않고 그대로 덮어쓴다. pixel-art-domain 1절 안티앨리어싱 금지 규칙 충족"
+          },
+          {
+            "criterion": "계약 준수·소유 파일·DOM 미사용",
+            "passed": true,
+            "evidence": "raster.ts:3-12는 './types'의 타입만 가져오고 raster.ts:335 'export const rasterApi: RasterApi'. any·as 단언·@ts- 주석 grep 결과 없음(exit 1). document·window·getImageData·Math.round grep 결과 없음. src/core/types.ts 수정 시각 2026-10-13 13:39로 계획(13:48) 이전이라 계약 파일은 바뀌지 않았다. changed_files는 owns 두 파일뿐"
+          },
+          {
+            "criterion": "다음 웨이브 소비자 경로: tools-paint 펜이 계획대로 대칭+픽셀 퍼펙트로 add=plot, remove=restore(같은 PlotOptions)를 쓸 때 획 결과",
+            "passed": false,
+            "evidence": "_workspace/qa-probes/core-raster.probe.test.ts '대칭 켬(8×4, axis2 7)': 획 (3,0)→(4,0)→(4,1)에서 points()는 (3,0),(4,1)이고 이를 대칭 포함 칠하면 (3,0),(3,1),(4,0),(4,1)이어야 하는데 실제 버퍼는 (3,1),(4,1)뿐이다. 무작위 획 500개 중 46개가 points()를 칠한 결과와 다르다(대칭 없음은 0개)"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "major",
+            "file": "src/core/raster.ts",
+            "line": 242,
+            "problem": "계약 변경 필요. 픽셀 퍼펙트 필터는 대칭 축을 모르므로, L자 모서리 b를 뺄 때 b 자신이 획 앞부분에 있는지만 보고 remove=b를 돌려준다. tools-paint 계획대로 펜이 이 b를 대칭이 들어간 PlotOptions로 restore하면 mirror(b)까지 스냅샷으로 되돌아간다. mirror(b)가 획에 남아 있는 점이면 그 화소와 그 대칭 화소(b)가 함께 지워진다. 기본값이 픽셀 퍼펙트 켬이고 좌우 대칭이 MVP이므로, 32폭 문서에서 가운데(x 15·16)를 같은 행으로 건너는 획을 그으면 가운데 두 화소가 빈다. F-symmetry 기준 '반대편에도 같은 화소를 칠한다'를 어긴다. 재현: 8×4, mirrorAxis2 7, push (3,0),(4,0),(4,1) → 기대 칠한 화소 (3,0),(4,0),(3,1),(4,1), 실제 (3,1),(4,1) (_workspace/qa-probes/core-raster.probe.test.ts). 계약상 createPixelPerfect()에 인자가 없고 restore는 획을 모르므로 core-raster의 소유 파일만으로는 고칠 수 없다",
+            "fix_hint": "설계 담당이 둘 중 하나를 정한다. (A) 계약 변경: RasterApi.createPixelPerfect(mirrorAxis2: number | null)로 바꾸고, raster.ts:242에서 b 또는 mirror(b)가 seq에 남아 있으면 remove를 null로 돌려준다. raster.test.ts에 위 8×4 재현 사례를 plot·restore로 처리한 격자 테스트를 더한다. (B) 계약 유지: tools-paint 항목 spec에 'remove를 restore한 뒤 filter.points() 중 mirror(p)가 remove와 같은 점 p가 있으면 그 p를 다시 plot한다'를 넣고, 수용 기준에 '대칭+픽셀 퍼펙트로 8×4 문서에서 (3,0)→(4,0)→(4,1)이면 (3,0),(4,0),(3,1),(4,1)이 칠해진다'를 더한다. PixelPerfectFilter·restore 계약 주석에도 이 제약을 적는다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/raster.test.ts",
+            "line": 95,
+            "problem": "Bresenham 오차가 e2 == dy가 되는 경우(|dy|가 짝수인 가파른 선)의 기대값이 고정되어 있지 않다. raster.ts:43의 'e2 >= dy'를 'e2 > dy'로 바꾼 사본에서도 35개 테스트가 모두 통과했다(_workspace/tmp/core-raster-mut/M2_line_e2). (0,0)→(3,4)는 원본 [0,0 1,1 2,2 2,3 3,4], 변이 [0,0 1,1 1,2 2,3 3,4]로 다르다. 현재 구현은 의사 코드와 같아 동작 결함은 없다",
+            "fix_hint": "line 테스트에 rasterApi.line({x:0,y:0},{x:3,y:4})가 [(0,0),(1,1),(2,2),(2,3),(3,4)]를 이 순서로 돌려준다는 기대값을 손으로 적어 더한다"
+          }
+        ]
+      },
+      "contract_change_requests": [
+        {
+          "file": "src/core/types.ts",
+          "change": "RasterApi.createPixelPerfect(): PixelPerfectFilter를 createPixelPerfect(mirrorAxis2: number | null): PixelPerfectFilter로 바꾼다. 주석: 'mirrorAxis2는 같은 획의 plot·restore에 넘기는 PlotOptions.mirrorAxis2와 같은 값이다. L자 모서리 b를 뺄 때, 새 점 c까지 넣은 뒤 남은 점에 b 또는 그 대칭 점 (mirrorAxis2 - b.x, b.y)가 있으면 remove를 null로 둔다.' PixelPerfectFilter.push 주석에도 '대칭을 켜면 remove는 restore(같은 PlotOptions)로 되돌려도 남은 점과 그 대칭 화소를 지우지 않는 점만 알린다. 그래서 획 결과는 언제나 points()를 한 번에 plot한 결과와 같다'를 더한다.",
+          "reason": "QA major 지적(raster.ts:242)이 그대로 재현된다. 8×4, mirrorAxis2 7에서 (3,0)→(4,0)→(4,1) 획을 add=plot, remove=restore로 처리하면 (3,1),(4,1)만 남는다. 기대값은 (3,0),(4,0),(3,1),(4,1)이다(_workspace/qa-probes/core-raster.probe.test.ts). 지금 계약의 createPixelPerfect()에는 인자가 없고 push는 Point만 받으며 restore는 획을 모르기 때문에, 필터도 restore도 대칭 축을 알 수 없다. 그러니 소유 파일 안에서는 고칠 방법이 없다. 변경안 (A)는 _workspace/tmp/core-raster-fixA/fixA.proto.test.ts로 시제품을 만들어 확인했다. 무작위 획 12000개(축 null·홀수·짝수, clip 있음·없음 6가지 조합)에서 불일치가 0건이었다. 판정할 때 c도 넣어야 한다. 이유: c가 mirror(b)인 경우가 있다. 예를 들어 axis2 7에서 (3,1)→(3,0)→(4,0)이면 b=(3,0)이고 c=(4,0)=mirror(b)라서 b는 칠한 채로 남아야 한다. 덧붙여, 매개변수가 없는 지금 구현도 바뀐 계약 타입에 그대로 대입되므로 타입 검사로는 미구현을 잡지 못한다. 계약을 바꾼 뒤 이 항목을 다시 실행해야 한다."
+        },
+        {
+          "file": "_workspace/01_architect_plan.json",
+          "change": "tools-paint spec의 펜·지우개 설명에 'rasterApi.createPixelPerfect(mirrorAxis2)를 PlotOptions와 같은 mirrorAxis2 값(down 시점 값으로 고정)으로 만든다'를 넣는다. 수용 기준에는 '대칭과 픽셀 퍼펙트를 켠 8×4 문서에서 (3,0)→(4,0)→(4,1) 획이면 (3,0),(4,0),(3,1),(4,1)이 칠해진다'를 더한다. core-raster 수용 기준에는 'createPixelPerfect(7)에 (3,0),(4,0),(4,1)을 넣고 add는 plot, remove는 restore(mirrorAxis2 7)로 처리하면 8×4 버퍼에서 (3,0),(4,0),(3,1),(4,1)이 칠해지고, (3,1),(3,0),(4,0)도 같은 네 화소다'와 'createPixelPerfect(null)은 지금 규칙과 같다'를 더한다.",
+          "reason": "계약 변경안 (A)를 소비하는 쪽과 검증 기준을 맞추기 위해서다. QA가 낸 대안 (B)는 계약은 그대로 두고 펜이 restore한 뒤 대칭 점을 다시 plot하게 하는 방식이다. 이 방식이면 펜과 지우개가 같은 보정 코드를 따로 가져야 하고, '획 결과 = points()를 칠한 결과'라는 조건이 두 모듈에 나뉜다. 그래서 (A)를 권한다. 어느 쪽으로 할지는 설계 담당이 정한다."
+        }
+      ]
+    },
+    {
+      "id": "io-png",
+      "wave": "W1",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/io/png.ts",
+        "/Users/robin/Downloads/pixel-editor/src/io/base64.ts",
+        "/Users/robin/Downloads/pixel-editor/src/io/png.test.ts",
+        "/Users/robin/Downloads/pixel-editor/src/io/base64.test.ts"
+      ],
+      "summary": "pngApi(src/io/png.ts)와 base64Api(src/io/base64.ts)를 구현했다. 수용 기준 7개는 같은 문장을 이름으로 쓴 테스트로 하나씩 검사하고, 그 밖의 경우를 다루는 테스트를 37개 더 두었다(png 30개, base64 14개, 모두 44개 통과).\n\n[encode]\n- fast-png encode에 {width, height, data, channels: 4, depth: 8}만 넘긴다.\n- 크기가 1 미만이거나 정수가 아니면 RangeError, data 길이가 width×height×4가 아니어도 RangeError를 던진다.\n- fast-png는 내부 버퍼 앞부분을 가리키는 보기(view)를 돌려준다. 받는 쪽이 .buffer를 그대로 써도 남는 바이트가 섞이지 않게 정확한 길이로 복사한다(png.ts:197).\n- 테스트는 청크 이름이 IHDR, IDAT, IEND뿐이고 각 청크의 CRC가 맞는지 확인한다. 또 IDAT을 node:zlib로 풀고 필터를 직접 되돌려, fast-png 디코더 없이도 원본 RGBA 바이트가 나오는지 확인한다.\n\n[decode]\n- 서명과 IHDR을 직접 읽어 색 형식 번호를 얻는다. 회색과 인덱스 색은 둘 다 채널 1이라 PLTE 유무로 짐작하지 않기 위해서다. 색 형식과 비트 깊이 조합이 명세에 없거나 크기가 0이면 Error를 던진다.\n- fast-png decode는 checkCrc: true로 부른다(png.ts:205). 실패하면 'PNG를 읽을 수 없습니다: …' 형식의 Error로 바꿔 던진다.\n- 비트 깊이별 변환: 1·2·4비트 묶음 자료는 행마다 바이트 경계에서 다시 읽고, 회색은 255/최댓값(1비트 ×255, 2비트 ×85, 4비트 ×17)을 곱해 늘린다. 16비트는 상위 8비트를 쓴다.\n- 색 형식별 변환: 회색은 R=G=B로 쓴다. 인덱스 색은 palette와 tRNS 알파로 변환하고, 색 번호가 팔레트 범위를 넘거나 PLTE가 없으면 Error를 던진다.\n\n[명세보다 넓힌 동작]\n- 회색·RGB PNG에 tRNS 색 키가 있으면 그 표본 값과 같은 화소만 알파 0으로 바꾼다(PNG 명세 11.3.2.1, png.ts:147). tRNS가 없으면 계약대로 알파 255다. 최적화 도구는 이진 알파 RGBA를 RGB+tRNS로 줄이는 경우가 있어서 넣었다.\n- 비트 깊이 8 미만의 Adam7 인터레이스 PNG는 Error로 거절한다(png.ts:71). fast-png 8.0.0이 이 형식을 화소 단위로 펼치지 못해 틀린 화소를 돌려주기 때문이다. 비트 깊이 8·16 인터레이스는 정상으로 읽는 것을 테스트로 확인했다.\n\n[base64]\n- 표준 알파벳과 '=' 채움을 쓰고 btoa·atob·Buffer를 쓰지 않는다.\n- decode는 공백·탭·줄바꿈을 무시한다. 알파벳 밖 문자, '=' 뒤의 일반 문자, '=' 3개 이상, 채움을 포함한 길이가 4의 배수가 아닌 입력(채움 없는 입력 포함)은 Error로 거절한다(base64.ts:80).\n- 문자열은 8192자씩 나눠 붙인다. 100만 바이트 배열도 Node Buffer 결과와 같은 것을 테스트로 확인했다.\n\n[테스트 확인]\n- 구현 사본에 결함 14가지를 하나씩 넣어 테스트를 다시 돌렸다(16비트 하위 비트 사용, 비트 순서 반전, tRNS 무시, 알파 고정, CRC 검사 끄기, 회색 늘리기 생략, '=' 위치 검사 제거 등). 11가지는 테스트가 실패해 결함을 잡았다.\n- 나머지 3가지(팔레트 범위 검사 제거, 저비트 인터레이스 거절 제거, 문자열 조각 크기 변경)는 테스트를 통과했다. 범위 검사와 인터레이스 거절은 제거해도 다른 경로(TypeError, 자료 길이 검사)에서 Error가 나서 계약상 결과가 같다. 조각 크기는 결과 문자열에 영향이 없고, 시험한 크기에서는 호출 스택 한도에 걸리지 않았다.\n- 임시 파일은 _workspace/tmp/io-png에서 만들고 끝난 뒤 지웠다.",
+      "verdict": {
+        "item_id": "io-png",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "(10,20,30,128) 반투명 화소를 포함한 3×2 버퍼를 encode→decode하면 data의 모든 바이트가 원본과 같다",
+            "passed": true,
+            "evidence": "src/io/png.test.ts:186 테스트가 손으로 적은 24바이트(알파 0인데 RGB가 200,100,50인 화소 포함)와 toEqual로 비교한다. 직접 실행한 check-module.mjs 출력은 'Tests 44 passed (44)', '== 결과: 통과'다. 확인용 테스트 _workspace/qa-probes/io-png.probe.test.ts에서는 같은 3×2 버퍼와 37×23, 64×64, 512×300 무작위 버퍼를 encode해 PIL로 읽었고 'PIL_OK'(모든 RGBA 바이트 일치)가 나왔다. 512×300 왕복도 '같음'이다"
+          },
+          {
+            "criterion": "encode 결과의 IHDR은 색 형식 6, 비트 깊이 8이고 청크 이름은 IHDR, IDAT, IEND뿐이다(gAMA·sRGB·iCCP·cHRM·tEXt 없음)",
+            "passed": true,
+            "evidence": "src/io/png.test.ts:204 테스트가 청크 이름 목록을 ['IHDR','IDAT','IEND']와 정확히 비교하고 IHDR 13바이트를 [0,0,0,3,0,0,0,2,8,6,0,0,0]과 비교하며 금지 청크 10종이 없는지 확인한다. 구현은 png.ts:195 fastPngEncode({ width, height, data, channels: 4, depth: 8 })로 text와 palette를 넘기지 않는다. fast-png png_encoder.js의 encode()는 palette나 text가 있을 때만 PLTE·tRNS·tEXt를 쓴다. 확인용 테스트에서 PIL im.info에 gamma·srgb·icc_profile·chromaticity·dpi 키가 없었다(PIL_OK)"
+          },
+          {
+            "criterion": "fast-png로 만든 채널 3(RGB) PNG를 decode하면 모든 알파가 255다",
+            "passed": true,
+            "evidence": "src/io/png.test.ts:278 테스트가 fastPngEncode(channels 3) 결과를 decode해 손으로 적은 RGBA 24바이트(알파는 모두 255)와 비교한다. png.ts:181에서 tRNS가 없으면 kr=kg=kb=-1이므로 알파는 항상 255가 된다. 확인용 테스트에서 PIL로 만든 pil_rgb8.png와 ImageMagick으로 만든 16비트 RGB im_rgb16.png도 PIL 기준 RGBA와 바이트가 같았다"
+          },
+          {
+            "criterion": "회색(채널 1) PNG를 decode하면 R=G=B=원래 값이고 알파가 255다",
+            "passed": true,
+            "evidence": "src/io/png.test.ts:341 테스트가 회색 값 [0,1,128,255]를 decode해 손으로 적은 [0,0,0,255, 1,1,1,255, 128,128,128,255, 255,255,255,255]와 비교한다. 해당 경로는 png.ts:149-161이다. 확인용 테스트에서 pil_l8.png, pil_l8_trns.png(값 77만 알파 0), pil_1bit.png(너비 11), pil_gray16.png, 인터레이스 im_l8_adam7.png가 모두 PIL 기준값과 같았다"
+          },
+          {
+            "criterion": "PNG가 아닌 바이트를 decode하면 Error를 던진다",
+            "passed": true,
+            "evidence": "src/io/png.test.ts:482 테스트가 빈 배열, 평문, JPEG 머리, 서명 뒤 쓰레기 바이트에서 toThrow(Error)를 확인한다. 서명은 png.ts:51-54에서 검사하고 fast-png 오류는 png.ts:206-207에서 Error로 바꾼다. 확인용 테스트에서 압축 자료가 깨지고 CRC만 다시 맞춘 PNG, IEND 없음, 행 전체 누락, tRNS가 PLTE보다 긴 경우가 모두 Error였고 메시지는 'PNG를 읽을 수 없습니다'로 시작했다"
+          },
+          {
+            "criterion": "base64Api.encode 결과가 0~255 모든 바이트 배열과 길이 0·1·2·3·4 배열에서 Node Buffer의 base64 결과와 같다",
+            "passed": true,
+            "evidence": "src/io/base64.test.ts:34 테스트가 allBytes()와 SHORT_ARRAYS(길이 0~4)를 Buffer.from(x).toString('base64')와 toBe로 비교한다. 확인용 테스트에서 길이 0~600 모든 길이의 무작위 배열을 Node Buffer와 비교했고 모두 같았다. png.ts와 base64.ts의 주석이 아닌 코드에 btoa·atob·Buffer·DOM 호출이 없다는 것도 확인했다"
+          },
+          {
+            "criterion": "decode(encode(x))는 x와 같고, 알파벳 밖 문자('*')가 있으면 Error를 던진다",
+            "passed": true,
+            "evidence": "src/io/base64.test.ts:85 테스트가 0~255, 길이 0~4, 30001·30002바이트 배열의 왕복을 확인하고 'Zm9*', '*m9v', 'Zm9vYg=*'에서 toThrow(Error)를 확인한다. 해당 경로는 base64.ts:75-76이다. 확인용 테스트에서 길이 0~600 왕복이 모두 같았고 é, 이모지 서로게이트, NUL, '****'도 Error였다. decode 결과는 byteOffset 0이고 버퍼 길이가 결과 길이와 같다"
+          },
+          {
+            "criterion": "계약 준수와 owns 범위",
+            "passed": true,
+            "evidence": "png.ts:212 'export const pngApi: PngApi', base64.ts:104 'export const base64Api: Base64Api'로 계약 이름과 타입을 그대로 쓴다. 모듈 경계에 any와 as 단언이 없다(grep 결과 0건). changed_files 4개가 owns와 같다. 같은 시각에 바뀐 다른 src 파일은 모두 다른 W1 항목(core-document, core-foundation, core-raster, render-viewport)이 소유한다. 계약 파일 src/io/types.ts와 src/core/types.ts는 10-13 13:39 이후 바뀌지 않았다. check-module 출력은 '타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건'이다"
+          },
+          {
+            "criterion": "픽셀 정확성: PNG는 에디터 RGBA 버퍼에서 직접 인코딩한다(premultiply 없음)",
+            "passed": true,
+            "evidence": "png.ts:195가 buf.data를 fast-png에 그대로 넘기고 캔버스를 쓰지 않는다. 확인용 테스트에서 알파 0·1·254인 화소의 RGB가 PIL로 읽어도 그대로였다(PIL_OK). 입력 data가 다른 배열의 subarray여도 보기 범위만 인코딩하고 원본 배열을 바꾸지 않았다"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/io/png.ts",
+            "line": 86,
+            "problem": "계약은 '잘못된 PNG면 Error'라고 하지만, 압축과 CRC는 정상인데 마지막 행 자료가 모자란 PNG는 오류 없이 0으로 채운 화소를 돌려준다. fast-png decodeInterlaceNull은 출력 배열을 width×height 크기로 미리 만들고 모자란 바이트를 0으로 남긴다. 그래서 png.ts:86의 길이 검사는 항상 통과한다. 확인용 테스트에서 1×2 RGBA PNG의 둘째 행이 2바이트만 있을 때 결과가 [1,2,3,4,9,9,0,0]이었다. 현재 decode 입력은 pngApi.encode가 만든 셀 PNG뿐이라 실제 영향은 작다",
+            "fix_hint": "decode에서 IDAT 청크 자료를 이어 붙여 직접 압축을 푼다(fflate를 package.json의 직접 의존성으로 추가하거나 fast-png에 들어 있는 압축 해제를 쓴다). 그 길이를 인터레이스 0이면 height×(1+ceil(width×channels×depth/8)), Adam7이면 7개 패스의 합과 비교하고, 짧으면 fail('화소 자료가 모자랍니다')을 던진다. 회귀 테스트는 _workspace/qa-probes/io-png.probe.test.ts의 '마지막 행이 일부만 있는 IDAT'와 같은 입력으로 만든다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/io/png.ts",
+            "line": 71,
+            "problem": "계약 PngApi.decode 주석은 '모든 색 형식을 8비트 RGBA로 바꾼다'고 하지만, 비트 깊이 8 미만의 Adam7 인터레이스 PNG(정상 PNG)는 Error로 거절한다. fast-png 8.0.0이 이 형식을 틀리게 펼치므로 틀린 화소 대신 오류를 내는 판단은 맞다. 다만 계약 문구보다 범위가 좁다. ImageMagick으로 만든 im_gray1_adam7.png에서 Error가 나는 것을 확인했다. MVP의 decode 입력(프로젝트 셀 PNG)에서는 이 형식이 나오지 않는다",
+            "fix_hint": "다음 단계 기능(참고 이미지 레이어, 그림에서 팔레트 뽑기)에서 외부 PNG를 읽기 전에 둘 중 하나를 한다. (1) 비트 깊이 8 미만 Adam7을 직접 펼친다: 패스마다 행 바이트 수 ceil(passWidth×depth/8)로 필터를 되돌리고 화소를 묶음에서 꺼낸다. (2) 설계 담당에게 계약 주석에 '비트 깊이 8 미만 인터레이스는 Error'를 적도록 요청한다(계약 변경 필요)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "render-viewport",
+      "wave": "W1",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/render/viewport.ts",
+        "src/render/viewport.test.ts"
+      ],
+      "summary": "render-viewport 항목을 구현했습니다. /Users/robin/Downloads/pixel-editor/src/render/viewport.ts에서 viewportApi를 내보내고, 계약 ViewportApi의 함수 7개(layout, clientToPixel, pixelToClient, zoomAt, stepZoom, fitZoom, panBy)를 모두 DOM 없이 순수 함수로 작성했습니다. 계약은 바꾸지 않았고, `as`·`any`는 쓰지 않았습니다.\n\n식은 계약 주석을 따랐습니다.\n- CSS에서 장치 좌표로 바꿀 때 계약 식의 계산 순서 `(client-left)*device/css`를 그대로 지킵니다(viewport.ts:40). 입력 처리와 디버그 훅이 같은 부동소수 결과를 얻게 하려는 것입니다.\n- clientToPixel은 Math.floor를 쓰고 범위 밖 좌표를 자르지 않습니다.\n- zoomAt은 u=(d-origin)/zoom을 구한 뒤 새 origin이 d-u×newZoom이 되도록 pan을 정하고 Math.round로 정수화합니다(viewport.ts:86).\n\n계약 문장만으로는 정해지지 않는 부분을 다음 기본값으로 정했습니다. 정상 입력(ZOOM_LEVELS 값의 줌, 정수 pan)에서는 계약 식과 결과가 같습니다.\n1. layout과 zoomAt은 줌을 1 이상의 정수로, pan을 정수로 반올림해 씁니다. 결과가 늘 정수가 되게 하려는 것입니다.\n2. stepZoom은 범위 밖 값도 늘 ZOOM_LEVELS 안의 값으로 돌려줍니다: stepZoom(100,1)=64, stepZoom(0.5,-1)=1. 계약의 \"끝이면 그대로\"는 범위 안 값에서 그대로 성립합니다(64→64, 1→1).\n3. 크기가 0인 캔버스에서는 CSS:장치 비율을 1:1로 보아 NaN이 나오지 않게 했습니다.\n4. fitZoom의 0.9배 조건은 `10·doc·z ≤ 9·device`의 정수 비교로 판정합니다. 이렇게 해서 640×0.9=576 같은 경계값에서 부동소수 오차가 생기지 않습니다.\n5. 결과에 -0이 나오면 0으로 바꿉니다. toEqual·Object.is 비교에서 -0이 0과 다른 값으로 판정되지 않게 하려는 것입니다.\n\n테스트는 /Users/robin/Downloads/pixel-editor/src/render/viewport.test.ts에 24개를 두었습니다. 수용 기준 10개는 각각 문장을 그대로 테스트 이름으로 쓴 테스트로 검사합니다. 기대값(origin, 클라이언트 좌표, zoomAt 결과 pan (62,62)·(-62,-62)·(34,-18) 등)은 손으로 계산한 숫자를 적었고, 계산 근거는 테스트 주석에 있습니다.\n\n그 밖에 넣은 사례는 다음과 같습니다.\n- floor가 .5를 내리는지 확인: 장치 801은 272, 문서가 캔버스보다 크면 -113\n- 1×1 문서\n- 위·오른쪽·아래 바깥 좌표\n- 비율 1.25 화면에서 32×32 모든 화소의 왕복\n- 비율 1.25에서 4→6 확대 시 pan 반올림\n- 축소(8→4)와 pan이 있는 상태\n- 같은 배율로 zoomAt을 부를 때 pan이 바뀌지 않는지, 입력 view를 바꾸지 않는지\n- fitZoom 경계값 같음, 들어갈 단계가 없을 때 1\n- panBy 비율 1과 1.25\n- layout·zoomAt 정수 결과를 4608가지 조합으로 확인\n\n다른 항목과 맞출 점이 하나 있습니다. panBy는 호출할 때마다 반올림하므로, 비율 1.25 화면에서 1 css px씩 여러 번 부르면 오차가 쌓입니다. canvas-input은 끌기를 시작한 시점의 view에 누적 이동량을 넘기는 것이 안전합니다.",
+      "verdict": {
+        "item_id": "render-viewport",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "css 400×300, device 800×600, 문서 32×32, zoom 8, pan 0일 때 layout은 originX 272, originY 172다",
+            "passed": true,
+            "evidence": "viewport.test.ts:24-27에서 toEqual({zoom:8, originX:272, originY:172})로 확인한다. 기대값은 손으로 계산한 (800-256)/2=272, (600-256)/2=172다. check-module.mjs를 직접 다시 실행한 결과는 'Tests 24 passed (24)', '== 결과: 통과'였다. 확인용 테스트 _workspace/qa-probes/render-viewport.probe.test.ts '정상 입력에서 layout이 계약 식과 같다'에서 8가지 metrics × 12단계 × 20사례를 계약 식 floor((device-w*zoom)/2)+pan과 대조했고 모두 통과했다. 구현 위치는 viewport.ts:50-61이다."
+          },
+          {
+            "criterion": "같은 조건에서 화소 (0,0), (15,7), (31,31)마다 clientToPixel(pixelToClient(x,y))가 원래 (x,y)다",
+            "passed": true,
+            "evidence": "viewport.test.ts:51-65는 클라이언트 좌표 (148,108), (208,136), (272,232)를 손으로 계산한 값과 비교한 뒤 왕복 결과를 toEqual로 확인한다. 이 세 값은 직접 다시 계산해 맞는지 확인했다. 확인용 테스트에서는 비율 1, 1.25, 1.5, 1.75, 2, 2.25, 3과 CSS 축소 캔버스 등 8가지 metrics × 12단계 × 64×64 문서의 모든 화소를 왕복시켰고 모두 통과했다."
+          },
+          {
+            "criterion": "화소 5의 왼쪽 경계 클라이언트 좌표는 5로, 그보다 0.01 css px 왼쪽은 4로 바뀐다",
+            "passed": true,
+            "evidence": "viewport.test.ts:67-74 기준으로 client 166은 5, 165.99는 4다. 경계 위치는 장치 272+40=312, css 156에 left 10을 더해 166이다. 확인용 테스트에서 left 0인 metrics로 다시 확인했고 156은 5, 155.99는 4로 통과했다. 구현은 viewport.ts:68에서 Math.floor를 쓴다."
+          },
+          {
+            "criterion": "문서 왼쪽 바깥을 가리키면 음수 x를 돌려준다(자르지 않는다)",
+            "passed": true,
+            "evidence": "viewport.test.ts:76-83 기준으로 client 145는 -1, 10은 -34, 0은 -37이다. 확인용 테스트에서 client 135는 -1, -100은 floor((-200-272)/8)=-59로 통과했다. viewport.ts:63-71에는 범위를 자르는 코드가 없다."
+          },
+          {
+            "criterion": "cssWidth 200, deviceWidth 400처럼 CSS로 줄인 캔버스에서도 비율 2를 반영해 같은 화소를 돌려준다",
+            "passed": true,
+            "evidence": "viewport.test.ts:95-110에서 비율 1 캔버스의 client (164,162)와 CSS를 절반으로 줄인 캔버스의 client (82,81)이 둘 다 (3,9)를 돌려준다. 경계값 84는 4, 83.99는 3이다. 비율은 viewport.ts:41-43의 (client-left)*device/css로 구하며 devicePixelRatio를 쓰지 않는다. 확인용 테스트에서 clientToPixel 결과를 계약 식과 약 19,000건 비교했고 비트 단위로 모두 같았다."
+          },
+          {
+            "criterion": "stepZoom(8,1)=12, stepZoom(64,1)=64, stepZoom(1,-1)=1, stepZoom(5,1)=6, stepZoom(5,-1)=4다",
+            "passed": true,
+            "evidence": "viewport.test.ts:137-143에서 다섯 값을 모두 toBe로 확인한다. 확인용 테스트에서 1~64 사이 임의의 실수 2000개를 독립 구현(find/reverse.find)과 비교했고, 손으로 계산한 7은 8과 6, 13은 16과 12, 50은 64와 48로 나와 통과했다. 구현 위치는 viewport.ts:118-125다."
+          },
+          {
+            "criterion": "zoomAt으로 4에서 8로 확대할 때 앵커가 화소 중심이면 확대 전후 clientToPixel(앵커)가 같다(앵커 3곳)",
+            "passed": true,
+            "evidence": "viewport.test.ts:163-184는 앵커 3곳에서 pan (62,62), (-62,-62), (34,-18)을 확인하고 확대 전후 화소가 같은지도 확인한다. pan 값은 직접 다시 계산했다. 예를 들어 (7,20)은 d=(366,318)에서 새 origin (306,154)가 나오고 272·172를 빼 pan (34,-18)이 된다. 확인용 테스트에서 새 줌이 2 이상인 모든 줌 쌍(12×11)을 8가지 metrics에서 확인했고 모두 통과했다. 새 줌이 1이면 비율이 정수가 아닐 때 실패한다(minor 문제로 따로 적음)."
+          },
+          {
+            "criterion": "fitZoom(32,32, device 800×600)은 16이다",
+            "passed": true,
+            "evidence": "viewport.test.ts:219-222에서 16을 확인하며, 근거는 32×16=512 ≤ 540이고 32×24=768 > 540이다. 확인용 테스트에서 BigInt 정수 비교로 만든 독립 구현과 임의 사례 3000건을 비교했고 모두 같았다. 구현 위치는 viewport.ts:127-136이다."
+          },
+          {
+            "criterion": "비율 2인 metrics에서 panBy(view,10,-5)는 panX를 20 늘리고 panY를 10 줄인다",
+            "passed": true,
+            "evidence": "viewport.test.ts:245-248에서 pan (0,0)은 (20,-10)이 되고 (3,4)는 (23,-6)이 되며 showGrid는 그대로다. 확인용 테스트에서 {zoom 12, pan (-7,9), showGrid false}는 {zoom 12, pan (13,-1), showGrid false}가 되어 다른 필드가 유지됨을 확인했다. 구현 위치는 viewport.ts:138-146이다."
+          },
+          {
+            "criterion": "layout과 zoomAt 결과의 zoom·originX·originY·panX·panY는 모두 정수다",
+            "passed": true,
+            "evidence": "viewport.test.ts:269-292에서 4608가지 조합 모두 isPlainInt(정수이고 -0이 아님)를 만족하고 checked 수도 4608과 같다. 줌 정수화는 viewport.ts:17-20, pan 반올림은 viewport.ts:23-25와 90에 있다. 전체 타입 검사 npx tsc --noEmit -p tsconfig.json의 오류는 0건이었다."
+          },
+          {
+            "criterion": "계약 준수(계약 타입 사용, any·as 단언 없음, DOM 미사용, owns 밖 변경 없음)",
+            "passed": true,
+            "evidence": "viewport.ts:148에 export const viewportApi: ViewportApi가 있고, 계약 타입은 viewport.ts:4-6에서 import한다. 두 소유 파일을 grep '\\bas\\b|\\bany\\b|window|document\\.|devicePixelRatio'로 검색했을 때 코드에서 걸린 것은 없고 주석 2줄만 나왔다. changed_files는 owns 2개뿐이다. 그 밖에 수정 시각이 바뀐 src 파일은 같은 W1의 다른 항목(core-*, io-png)이 소유한 파일이다."
+          },
+          {
+            "criterion": "pixel-art-domain 규칙: 화면→화소 변환은 Math.floor이고 팬·줌·CSS 대 장치 비율을 모두 반영하며, 줌은 정수 배율이다",
+            "passed": true,
+            "evidence": "Math.floor는 viewport.ts:68-69, 비율 반영은 viewport.ts:64-65(deviceWidth/cssWidth), 팬은 viewport.ts:58-59의 originX/Y에서 반영한다. 줌은 viewport.ts:17-20에서 1 이상의 정수로 정규화한다."
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/render/viewport.ts",
+            "line": 88,
+            "problem": "비율이 정수가 아닌 화면(1.25 등)에서 줌 1로 축소하면 화소 중심에 둔 앵커가 바로 옆 화소를 가리키게 된다. 새 줌 1에서는 화소 중심이 경계에서 0.5 장치 화소 떨어져 있고 pan 반올림 오차도 최대 0.5여서, 앵커가 정확히 화소 경계에 놓인다. 이때 clientToDevice의 부동소수 오차(163.99999999999997)는 anchoredPan의 d-u×newZoom 계산 중에 사라지지만, clientToPixel의 floor에는 그대로 남아 결과가 1 줄어든다. 재현 조건은 css 400×300, device 500×375, zoom 2, pan (-20,-20), 문서 32×32에서 화소 (14,14) 중심(client 181.6, 131.2)을 앵커로 zoomAt(...,1)을 부르는 것이고, 결과는 (14,13)이다. 확인용 테스트 _workspace/qa-probes/render-viewport.probe.test.ts '(결함 재현, minor)'가 이 사례에서 실패한다. 비율 1.25에서 2→1 축소 시 실패는 200건이고(_workspace/qa-probes/render-viewport.zoomdown.test.ts), 새 줌이 2 이상이면 실패가 없다. 문서 위치 어긋남은 0.5 장치 화소 이하라 계약 허용 범위 안이지만, viewport.ts:85-86 주석의 '앵커가 화소 중심이면 확대 전후 같은 화소를 가리킨다'는 설명은 이 경우에 맞지 않는다.",
+            "fix_hint": "anchoredPan에서 반올림한 pan으로 새 origin을 구한 뒤, floor((d - 새 origin)/newZoom)이 floor(u)와 다르면 pan을 ±1 보정해 같은 화소에 남게 한다(보정해도 어긋남은 1 장치 화소 미만이다). 보정하지 않을 경우 주석을 '새 줌이 2 이상일 때'로 고친다. 확인용 테스트의 재현 사례를 viewport.test.ts에 추가한다."
+          },
+          {
+            "severity": "minor",
+            "file": "src/render/viewport.ts",
+            "line": 143,
+            "problem": "panBy는 호출할 때마다 Math.round를 적용한다. 그래서 비율 1.5 화면에서 1 css px씩 10번 부르면 오른쪽은 +20, 왼쪽은 -10만큼 움직인다. 정확한 값은 ±15다(확인용 테스트 'panBy 반올림(소비자 참고)'에서 확인). 계약 문장('정수 반올림')을 어긴 것은 아니다. 다만 W4 ui-input 명세의 '이동량을 viewportApi.panBy로 바꿔'가 매 이동마다 바뀐 양만 넘기는 방식으로 구현되면, 끄는 방향에 따라 문서가 커서보다 빠르게 또는 느리게 움직인다. 구현 담당도 summary에서 같은 점을 지적했다.",
+            "fix_hint": "이 항목에서는 고칠 것이 없다. 오케스트레이터가 ui-input 항목 spec에 '끌기 시작 시점의 view에 시작점부터의 누적 css 이동량을 넘겨 panBy를 부른다'를 명시하도록 설계 담당에게 넘긴다. 계약 render/types.ts:45 panBy 주석에 같은 사용 규칙을 덧붙이는 방법도 있다."
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-commands-store",
+      "wave": "W2",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/core/commands.ts",
+        "src/core/store.ts",
+        "src/core/commands.test.ts",
+        "src/core/store.test.ts"
+      ],
+      "summary": "commandsApi(src/core/commands.ts)와 storeApi(src/core/store.ts)를 계약대로 구현했다. 수용 기준 18개는 테스트 이름에 기준 문장을 그대로 넣은 57개 테스트(commands 33, store 24)로 검사한다. 타입 단언(as)과 any는 쓰지 않았다.\n\n[명령]\n- 명령은 만들 때 필요한 값을 붙잡는다. addLayer는 makeLayer로 id를 고정해 다시 실행해도 같은 id가 된다. removeLayer는 레이어 객체와 위치를, duplicateFrame은 bufferApi.clone 사본을, setPalette는 색 사본을 붙잡는다.\n- removeFrame과 addFrame·duplicateFrame의 revert는 꺼낸 셀 객체를 보관했다가 다시 넣는다. 그래서 같은 id에 같은 셀 객체가 돌아오고, 뒤에 기록된 화소 패치가 그 셀을 다시 찾는다. 다시 넣을 때 보관한 셀이 없는 레이어에는 투명 셀을 만들어 불변 조건을 지킨다.\n- apply·revert는 레이어·프레임을 id로 다시 찾는다. 상태가 맞지 않으면(id 중복, 없는 id) 문서를 바꾸기 전에 Error를 던진다.\n- 없는 레이어 id는 Error, 범위 밖 프레임 인덱스와 정수가 아닌 위치는 RangeError를 던진다. null은 '바꿀 것 없음'에만 쓴다(계약 주석 그대로).\n- 이동 명령의 toIndex·to는 옮긴 뒤 놓일 인덱스이고 범위 밖이면 끝으로 자른다. addLayer·addFrame의 index도 같은 방식으로 자른다.\n- addLayer의 기본 이름은 레이어 이름 중 쓰이지 않은 가장 작은 '레이어 N'이다. 이름을 비우거나 공백만 주면 이 기본 이름을 쓴다.\n- setPalette는 0~255 정수가 아닌 채널을 RangeError로 거부한다. rename은 앞뒤 공백을 지우고, 빈 이름이나 같은 이름이면 null이다.\n- group은 apply 도중 실패하면 이미 적용한 하위 명령을 역순으로 되돌린 뒤 예외를 다시 던진다. revert 도중 실패할 때도 같은 방식으로 원래 상태를 맞춘다. change는 kinds를 합집합으로 모으고, 'pixels'를 알리면서 영역을 생략한 하위 명령이 있으면 regions도 생략한다.\n- change.kinds: addLayer·removeLayer는 ['layers','pixels'], moveLayer·setLayerProps는 ['layers'], 프레임 명령 5개는 명세 문장대로 모두 ['frames','pixels'](setFrameDuration 포함), setPalette는 ['palette'], rename은 ['meta']다.\n\n[저장소]\n- 히스토리 알림을 받으면 revision+1, dirty=true로 바꾸고 불변 조건을 맞춘다. 활성 프레임은 범위로 자르고, 선택 영역은 clipRect로 문서 안으로 자른다. 자를 필요가 없으면 같은 객체를 유지한다.\n- 활성 레이어가 사라지면 같은 인덱스의 레이어를, 그 인덱스가 없으면 맨 위 레이어를 고른다. 알림이 올 때는 레이어가 이미 빠져 있어 위치를 다시 찾을 수 없으므로, 상태를 갱신할 때마다 활성 레이어 인덱스를 기억해 둔다.\n- set은 doc·dirty·revision을 무시하고, 값이 undefined인 키는 주지 않은 것으로 본다. 불변 조건을 맞춘 뒤 === 비교로 바뀐 키만 알린다. 없는 레이어 id를 넣으면 기존 활성 레이어를 유지한다.\n- replaceDocument는 옛 히스토리의 진행 중 트랜잭션을 cancel하고 구독을 끊은 뒤 새 히스토리를 만든다. 레이어·프레임이 없는 문서는 아무것도 바꾸기 전에 Error를 던진다.\n- markSaved는 이미 dirty가 false면 알리지 않는다. notifyLivePixels는 keys {'doc'}, doc.kinds ['pixels'], live true로 알리고 revision·dirty는 바꾸지 않는다.\n- 구독자는 구독 순서대로 부른다. 한 구독자가 예외를 던져도 나머지를 모두 부른 뒤 첫 예외를 다시 던진다(history.ts와 같은 방식).\n\n[계약 해석과 다른 항목 참고]\n- 계약 주석은 StoreChange.keys를 '값이 바뀐 키'라고 하지만, 항목 spec은 'doc','revision','dirty'를 함께 넣으라고 적는다. spec 문장을 따라 문서 변경 알림(히스토리, replaceDocument)에는 dirty가 이미 true여도 이 세 키를 항상 넣는다(src/core/store.ts:204-206, :255-257). 구독자는 필요 이상으로 한 번 더 그릴 뿐 결과는 같다.\n- Map 삽입 순서: removeFrame을 되돌리면 layer.cels Map 안에서 그 프레임의 순서가 바뀐다. 문서 순서는 frames 배열이 정하므로 기능에는 영향이 없다. 다만 io-project 같은 소비자가 cels Map을 직접 순회해 순서를 정하면 결과가 달라질 수 있다.\n\n[검증]\n- 자체 검사는 소유 파일 타입 오류 0건, 테스트 57개 통과다. src/core 전체 테스트 198개도 통과했다.\n- 테스트가 결함을 잡는지 변이 16개로 확인했다. 변이 파일은 _workspace/tmp/ccs-mut 아래에서 만들었다. 처음 실행에서 놓친 변이 2개(활성 레이어의 같은 인덱스 선택, 'dirty' 키 항상 포함)는 테스트를 보강했고, 다시 돌려 16개를 모두 잡는 것을 확인했다.",
+      "verdict": {
+        "item_id": "core-commands-store",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "자체 검사(타입 검사·소유 테스트) 직접 재실행",
+            "passed": true,
+            "evidence": "check-module.mjs 출력 '== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)', 'Tests 57 passed (57)', '== 결과: 통과'. npx tsc --noEmit -p tsconfig.json 'tsc exit 0'. npx vitest run src/core 'Test Files 10 passed (10) Tests 198 passed (198)'"
+          },
+          {
+            "criterion": "addLayer(doc,1,'외곽선')을 execute하면 레이어 2개가 되고 새 레이어는 1번 위치에 모든 프레임의 투명 셀을 가진다. undo하면 1개, redo하면 같은 id의 레이어가 다시 생긴다",
+            "passed": true,
+            "evidence": "commands.test.ts:145 통과(2프레임 문서, layers[1].id 'l2', f1·f2 셀 '...' 손으로 적은 격자, undo 뒤 ['l1'], redo 뒤 ['l1','l2']). 구현 commands.ts:144 makeLayer를 명령 생성 시점에 한 번 호출, :151 같은 객체 splice. QA probe core-commands-store.probe.test.ts 'addLayer는 다시 실행해도 같은 레이어 객체' 통과(doc.layers[1] toBe added, 셀 객체도 동일)"
+          },
+          {
+            "criterion": "레이어가 1개인 문서에서 removeLayer는 null이다. 화소가 있는 레이어를 지운 뒤 undo하면 같은 위치에 같은 화소(bufferApi.hash 일치)로 돌아온다",
+            "passed": true,
+            "evidence": "commands.test.ts:250 통과. 지우기 전에 뜬 해시 hashesBefore와 undo 뒤 해시 비교(:256, :267), 위치 ['l1','l2','l3'] 확인. 구현 commands.ts:161 length<=1 → null, :163 레이어 객체 보관, :172 원래 index에 다시 넣음"
+          },
+          {
+            "criterion": "moveLayer로 0번 레이어를 2번으로 옮긴 뒤 revert하면 원래 순서이고, 같은 위치로 옮기면 null이다",
+            "passed": true,
+            "evidence": "commands.test.ts:295 통과(['l2','l3','l1'] → revert ['l1','l2','l3'], moveLayer(doc,'l2',1) null). 구현 commands.ts:181-182"
+          },
+          {
+            "criterion": "setLayerProps에 opacity 1.5를 주면 1로 잘리고, 이름 '   '만 준 경우는 null이다",
+            "passed": true,
+            "evidence": "commands.test.ts:324 통과(l2 opacity 0.5→1, revert 0.5, name '   ' null). 구현 commands.ts:211-212 trim 후 빈 문자열 무시, :223 0~1 자르기, :229 바뀐 값 없으면 null"
+          },
+          {
+            "criterion": "레이어 2개 문서에서 duplicateFrame(doc,0)은 1번 위치에 같은 시간·같은 화소의 새 프레임을 만들고, 사본 셀을 고쳐도 원본 셀은 바뀌지 않는다",
+            "passed": true,
+            "evidence": "commands.test.ts:418 통과(frames ['f1','f2'], duration 150, 두 레이어 격자 일치, 사본 수정 뒤 원본 격자 'KKK','K.K' 유지, validate []). 구현 commands.ts:267 uniqueId 'f', :271 bufferApi.clone"
+          },
+          {
+            "criterion": "프레임이 1개면 removeFrame은 null이다. 3프레임 중 가운데를 지운 뒤 undo하면 같은 위치·같은 id·같은 셀로 돌아온다",
+            "passed": true,
+            "evidence": "commands.test.ts:460 통과(frames[1] toEqual {id:'f2',duration:120}, :479 셀 객체 toBe 비교, summary 일치). 구현 commands.ts:278, :287 takeFrameCels로 셀 객체 보관, :291-292 원래 위치에 다시 넣음"
+          },
+          {
+            "criterion": "moveFrame(doc,0,2)는 [f1,f2,f3]을 [f2,f3,f1]로 바꾸고 revert하면 원래 순서다",
+            "passed": true,
+            "evidence": "commands.test.ts:504 통과(셀이 프레임 id를 따라 움직이는지 celAt(doc,0,2) 'KK..'까지 확인). 구현 commands.ts:301-316"
+          },
+          {
+            "criterion": "setFrameDuration의 ms 5는 10, 70000은 65535, 99.6은 100으로 저장된다",
+            "passed": true,
+            "evidence": "commands.test.ts:533 통과(세 값 각각 apply 뒤 10·65535·100, revert 뒤 40). 구현 commands.ts:70-73 Math.round 후 FRAME_DURATION_MIN~MAX로 자름"
+          },
+          {
+            "criterion": "setPalette에 현재와 같은 색 목록을 주면 null이다",
+            "passed": true,
+            "evidence": "commands.test.ts:560 통과(값이 같은 새 객체 목록과 doc.palette 자체 모두 null). 구현 commands.ts:345-346 colorApi.equals로 RGBA 네 값 비교, :355"
+          },
+          {
+            "criterion": "group은 하위 명령의 apply를 순서대로, revert를 역순으로 실행한다",
+            "passed": true,
+            "evidence": "commands.test.ts:640 통과(log ['apply A','apply B','apply C'] / ['revert C','revert B','revert A'], kinds 합집합). 구현 commands.ts:405-429. 중간 실패 시 되돌림도 :675 테스트 통과"
+          },
+          {
+            "criterion": "storeApi.create(32×32 문서)의 초기 상태는 tool 'pen', activeLayerId 'l1', activeFrame 0, dirty false, revision 0이다",
+            "passed": true,
+            "evidence": "store.test.ts:66 통과(나머지 기본값 DEFAULT_* 상수와도 비교). 구현 store.ts:71-91"
+          },
+          {
+            "criterion": "store.history.execute(명령) 뒤 구독자는 keys에 'doc'과 'revision'이 있는 알림을 한 번 받고 dirty true, revision 1이다",
+            "passed": true,
+            "evidence": "store.test.ts:102 통과(changes 길이 1, keys에 doc·revision·dirty, doc {kinds:['meta']}, live false). 구현 store.ts:197-209"
+          },
+          {
+            "criterion": "새로 추가한 레이어가 활성일 때 undo하면 activeLayerId가 남아 있는 레이어 id로 바뀐다",
+            "passed": true,
+            "evidence": "store.test.ts:158 통과(undo 뒤 'l1', 알림 keys에 activeLayerId). 같은 인덱스 규칙은 store.test.ts:177 통과. 구현 store.ts:137-143, :192-195(인덱스 기억)"
+          },
+          {
+            "criterion": "activeFrame 1에서 duplicateFrame을 undo해 프레임이 1개가 되면 activeFrame은 0이다",
+            "passed": true,
+            "evidence": "store.test.ts:203 통과(activeFrame 0, keys에 activeFrame). 구현 store.ts:118-122, :183"
+          },
+          {
+            "criterion": "set({activeFrame: 99})는 마지막 프레임 인덱스로 잘리고, 현재와 같은 값으로 set하면 구독자가 불리지 않는다",
+            "passed": true,
+            "evidence": "store.test.ts:229 통과(3프레임에서 2, keys ['activeFrame'], 같은 값·{}·99 재요청 뒤 알림 수 1 유지). 구현 store.ts:226-233 changedKeys === 비교"
+          },
+          {
+            "criterion": "replaceDocument 뒤 undoDepth 0, dirty false이고 알림의 doc.kinds에 'replace'가 있으며, 이전 히스토리에 execute해도 알림이 오지 않는다",
+            "passed": true,
+            "evidence": "store.test.ts:325 통과(oldHistory.execute 뒤 changes 길이 1, revision·dirty 그대로, 새 히스토리 변경은 알림). 구현 store.ts:235-260(cancel → unsubscribe → historyApi.create → attach), :199 옛 히스토리 필터"
+          },
+          {
+            "criterion": "markSaved 뒤 dirty false, 그다음 문서 변경 뒤 true다",
+            "passed": true,
+            "evidence": "store.test.ts:394 통과(keys ['dirty'], 두 번째 markSaved 무알림, 이후 execute·undo 뒤 dirty true). 구현 store.ts:262-266"
+          },
+          {
+            "criterion": "notifyLivePixels는 live true 알림을 보내고 revision을 바꾸지 않는다",
+            "passed": true,
+            "evidence": "store.test.ts:419 통과(keys ['doc'], doc {kinds:['pixels']}, revision 0, dirty false). 구현 store.ts:268-271, 계약 types.ts:429 문구와 일치"
+          },
+          {
+            "criterion": "(QA 추가) 구조 명령·화소 트랜잭션·획 도중 구조 명령·undo·redo를 섞은 히스토리에서 문서와 저장소 불변 조건이 유지되는가",
+            "passed": true,
+            "evidence": "_workspace/qa-probes/core-commands-store.probe.test.ts 무작위 시드 40개 × 150단계 'Tests 49 passed (49)'. 매 단계 documentApi.validate [], activeLayerId 존재, activeFrame 범위, revision 증가 수, undo·redo 뒤 문서 요약이 해당 시점 기록과 일치. 같은 시험을 변이 2개(removeFrame revert에서 빈 셀 삽입, moveLayer revert 위치 0)에 돌려 각각 8개 이상 시드가 실패하는 것을 확인해 시험의 검출력을 확인함"
+          },
+          {
+            "criterion": "계약 준수: 계약 타입 그대로 사용, any·as 단언 없음, owns 밖 변경 없음",
+            "passed": true,
+            "evidence": "commands.ts:432 'export const commandsApi: CommandsApi', store.ts:286 'export const storeApi: StoreApi'. 소유 파일 4개에서 'as ', any, @ts-, 비null 단언 grep 결과 0건. changed_files가 owns 4개와 같음. git이 없어 diff는 불가하나 core의 다른 파일 수정 시각(history.ts 11:13, document.ts 11:08)이 이 항목 작업(11:26~11:31) 이전임"
+          },
+          {
+            "criterion": "pixel-art-domain 규칙: 색 비교는 RGBA 네 값 모두 / 구조 명령 하나가 실행 취소 한 단계",
+            "passed": true,
+            "evidence": "commands.ts:346 colorApi.equals로 팔레트 비교. commands.test.ts:657 group을 history.execute하면 undoDepth 1, undo 한 번으로 summary 복원"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/core/commands.test.ts",
+            "line": 173,
+            "problem": "'redo하면 같은 id' 검사가 layerIds 비교뿐이라, redo 때 makeLayer를 다시 불러 새 객체를 만드는 구현도 통과한다. 선형 히스토리에서는 uniqueId가 다시 'l2'를 내기 때문이다. 현재 구현(commands.ts:144)은 올바르며, QA probe에서 객체 동일성을 확인했다",
+            "fix_hint": "execute 직후 const added = doc.layers[1]을 잡아 두고 redo 뒤 expect(doc.layers[1]).toBe(added)와 셀 객체 toBe 비교를 추가한다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/types.ts",
+            "line": 406,
+            "problem": "계약 변경 필요(문구). StoreChange.keys 주석은 '값이 바뀐 상태 키'라고 하지만, 항목 spec과 구현(store.ts:204-206, :255-257)은 dirty가 이미 true여도 문서 변경 알림에 'dirty'를 항상 넣는다. 지금은 구독자가 한 번 더 그릴 뿐 결과가 같지만, 소비자가 keys.has('dirty')를 '저장 상태가 바뀌었다'는 뜻으로 읽으면 잘못 해석한다",
+            "fix_hint": "설계 담당이 types.ts:406 주석에 '문서 변경 알림(히스토리·replaceDocument)에는 doc·revision·dirty를 항상 넣는다'를 추가한다. 구현은 그대로 둔다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/store.ts",
+            "line": 139,
+            "problem": "set({activeLayerId})에 없는 id를 주면 알림 없이 기존 활성 레이어를 유지한다. 불변 조건상 타당하지만, W3 core-actions의 layer.select가 이 동작에 기대어 성공을 판단하면 없는 id에도 ok true를 돌려줄 수 있다",
+            "fix_hint": "core-actions 구현 담당에게 전달한다. layer.select에서 documentApi.layerIndex로 존재를 먼저 확인하고, 없으면 ok false와 message를 돌려주게 한다. store.ts는 고치지 않는다"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tools-paint",
+      "wave": "W2",
+      "rounds": 0,
+      "status": "skipped",
+      "reason": "의존 항목 미통과: core-raster"
+    },
+    {
+      "id": "tools-shape-select",
+      "wave": "W2",
+      "rounds": 0,
+      "status": "skipped",
+      "reason": "의존 항목 미통과: core-raster"
+    },
+    {
+      "id": "io-export",
+      "wave": "W2",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/io/export.ts",
+        "src/io/export.test.ts"
+      ],
+      "summary": "/Users/robin/Downloads/pixel-editor/src/io/export.ts에 exportApi(png·sheet·sheetLayout)를 구현했다. 프레임 이미지는 compositeApi.compositeFrame 결과를 bufferApi.scaleNearest로 확대해 만든다. 배율 1이면 합성 결과가 이미 새 버퍼라서 복사하지 않고 그대로 쓴다. 시트는 bufferApi.create로 만든 투명 버퍼의 sheetLayout 위치에 paste('replace')로 프레임을 놓고 pngApi.encode로 인코딩한다. JSON은 AsepriteSheetJson 구조를 따른다. frame·spriteSourceSize·sourceSize에는 배율을 적용한 크기를 넣었고, meta.layers에는 숨긴 레이어까지 모든 레이어를 아래부터 넣었으며 opacity는 round(opacity×255)를 0~255로 자른 값이다. frameTags는 doc.tags를 옮겨 적는다. JSON 바이트는 TextEncoder로 JSON.stringify(data, null, 2)를 UTF-8로 바꾼 값이다. scale이 1 이상 정수가 아니거나 padding이 0 이상 정수가 아니면 RangeError를 던진다.\n\n계약에 없는 부분은 다음과 같이 정했다.\n(1) 문서 이름이 비었거나 공백뿐이면 파일 이름에 DEFAULT_DOC_NAME('sprite')을 쓴다. 그대로 두면 '.png' 같은 숨김 파일 이름이 나온다.\n(2) sheetLayout은 frameCount·frameW·frameH가 1 이상 정수가 아니면 RangeError를 던진다. 0이면 PNG 크기가 0 이하가 되기 때문이다.\n(3) grid columns는 소수면 내림하고 NaN이면 1로 본 뒤 1~frameCount로 자른다.\n(4) png()의 frameIndex가 범위 밖이면 compositeFrame이 던지는 Error를 그대로 올린다.\n\n테스트 파일은 /Users/robin/Downloads/pixel-editor/src/io/export.test.ts이고 테스트는 27개다. 수용 기준 9개는 각각 같은 문장을 이름으로 쓴 테스트로 검사한다. 시트의 화소 배치는 ASCII 기대 격자로 직접 고정했다: 배율 2·간격 1 가로 시트, 1×1 문서 6프레임 4열 격자, 배율 2·간격 2 격자, 숨긴 레이어, 모든 레이어를 숨긴 문서. 반투명 기대값도 손으로 계산해 적었다: (10,20,30,128)은 그대로이고, 불투명도 0.5인 마젠타는 (248,8,248,128)이다. PNG 크기는 IHDR 바이트에서 직접 읽어 meta.size·sheetLayout과 대조했다.\n\n수용 기준 밖으로 추가한 테스트:\n- 정사각형이 아닌 5×3 문서 격자 배치(가로·세로가 뒤바뀌는지 확인)\n- 1×1 문서\n- 범위 밖 frameIndex\n- 내보낸 뒤에도 셀이 그대로인지\n- PNG 청크가 IHDR, IDAT, IEND뿐인지\n- columns를 자르는 규칙\n- 시트 JSON 전체를 손으로 적은 리터럴과 비교",
+      "verdict": {
+        "item_id": "io-export",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "자체 검사 재실행(타입 검사·소유 테스트)",
+            "passed": true,
+            "evidence": "`node .claude/skills/editor-build/scripts/check-module.mjs src/io/export.ts src/io/export.test.ts` 출력: '== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)', 'Tests  27 passed (27)', '== 결과: 통과'. 프로젝트 전체 `npx tsc --noEmit -p tsconfig.json`도 error TS 0건이다"
+          },
+          {
+            "criterion": "32×32, 6프레임 문서를 horizontal·scale 1로 내보내면 PNG를 decode한 크기가 192×32이고 JSON meta.size가 {w:192,h:32}, frames 6개의 frame.x가 0,32,64,96,128,160, duration이 모두 100이다",
+            "passed": true,
+            "evidence": "export.test.ts:169 같은 이름의 테스트가 통과한다(verbose 출력 ✓). 기대값은 손으로 적은 리터럴이다: :174 [192,32], :175 IHDR {192,32,depth 8,colorType 6}, :176 meta.size, :178 [0,32,64,96,128,160], :188 duration [100×6]. :191-202에서 프레임별 표식 화소 위치와 불투명 화소 수 6개도 확인한다"
+          },
+          {
+            "criterion": "scale 2면 PNG가 384×64이고 frame 좌표와 크기가 2배이며 meta.scale이 '2', 파일 이름에 '@2x'가 들어간다",
+            "passed": true,
+            "evidence": "export.test.ts:211 통과. :216 decode 크기 [384,64], :218-225 frame 6개를 {x:0..320, w:64,h:64} 리터럴로 비교, :230 meta.scale '2', :231-234 'hero-sheet@2x.png'·'hero-sheet@2x.json'·'hero@2x.png'. :237-245에서 2배 최근접 확대 화소 4개와 불투명 화소 수 24개를 확인한다. 구현 export.ts:58 scaleNearest, :115 `${name}-sheet${scaleSuffix(scale)}`"
+          },
+          {
+            "criterion": "grid columns 4, padding 1, 6프레임이면 PNG가 131×65이고 5번 프레임(0부터) 좌표가 (33,33)이다",
+            "passed": true,
+            "evidence": "export.test.ts:275 통과. :280 decode [131,65], :282 frames[5].frame {x:33,y:33,w:32,h:32}, :283-290 위치 6개 리터럴, :292 시트 (38,38)에 5번 프레임 표식 색. 1×1 문서 ASCII 격자(:295-303)로 행 우선 배치와 투명 간격도 확인한다. 구현 export.ts:98-108"
+          },
+          {
+            "criterion": "숨긴 레이어에만 있는 화소는 내보낸 PNG에서 투명이다",
+            "passed": true,
+            "evidence": "export.test.ts:396 통과. 숨긴 레이어 격자 ['cc.','..c']가 png()·sheet() 결과 모두 ['k..','.k.']로만 나온다(:406, :409). 확인용 테스트 _workspace/qa-probes/io-export.probe.test.ts '...숨긴 노란 레이어 없음'에서 배율 1·2·4·8, 프레임 3개 모두 숨긴 레이어 색(255,255,0)이 0개임을 확인했다(10 passed). 구현은 composite.ts:47 `if (!layer.visible ...) continue`를 export.ts:56에서 그대로 쓴다"
+          },
+          {
+            "criterion": "png()의 scale 1 결과를 decode하면 compositeFrame 결과와 모든 바이트가 같다(반투명 화소 RGB 포함)",
+            "passed": true,
+            "evidence": "export.test.ts:422 통과. :434에서 decode 결과 바이트 전체를 compositeFrame과 비교하고, :437-440에서 손으로 계산한 값 (10,20,30,128)과 불투명도 0.5 마젠타 (248,8,248,128)을 확인한다(srcA=0.5, outA=0.5, round(127.5)=128으로 직접 검산). 확인용 테스트에서 배율 1·2·4·8마다 결과 (X,Y)가 compositeFrame (floor(X/s),floor(Y/s))와 같음을 반투명 화소(알파 77·128, 불투명도 0.6) 포함으로 확인했다"
+          },
+          {
+            "criterion": "모든 frame 사각형이 meta.size 안에 있고 서로 겹치지 않는다",
+            "passed": true,
+            "evidence": "export.test.ts:508 통과. 배치 6가지(가로·격자, 배율 1~4, 간격 0~5, 프레임 1·6·7개)에 대해 :527 범위 안, :529-536 쌍마다 분리 조건, :521 IHDR=meta.size를 검사한다. 확인용 테스트에서 각 frame 사각형을 잘라 같은 배율 png() 결과와 바이트가 같고 사각형 밖 화소는 모두 알파 0임을 배치 4가지로 확인했다"
+          },
+          {
+            "criterion": "scale 0, scale 1.5, padding -1은 RangeError를 던진다",
+            "passed": true,
+            "evidence": "export.test.ts:540 통과. png·sheet·sheetLayout 세 함수 모두 scale 0·1.5, padding -1(·0.5)에서 toThrow(RangeError). 구현 export.ts:25-36(Number.isInteger와 하한 검사), 호출 위치 :62, :86-87. 확인용 테스트에서 NaN·Infinity·-1·2.0000001 배율, NaN·Infinity·-0.5 간격도 RangeError임을 확인했다"
+          },
+          {
+            "criterion": "meta.app은 'pixel-editor', meta.format은 'RGBA8888', meta.image는 PNG 파일 이름과 같고, json.bytes를 TextDecoder로 읽어 JSON.parse한 값이 data와 같다",
+            "passed": true,
+            "evidence": "export.test.ts:570 통과(:584 app, :586 format, :587 image=png.filename, :593 JSON.parse(TextDecoder) toEqual data, :595 들여쓰기 2칸, :600-603 숨긴 레이어 포함·opacity 128). :607에서 시트 JSON 전체를 손으로 적은 AsepriteSheetJson 리터럴과 비교한다. 확인용 테스트에서 json.bytes가 TextEncoder(JSON.stringify(data,null,2))와 바이트 단위로 같음을 확인했다"
+          },
+          {
+            "criterion": "문서 이름이 'hero'이고 scale 1이면 파일 이름은 'hero.png', 'hero-sheet.png', 'hero-sheet.json'이다",
+            "passed": true,
+            "evidence": "export.test.ts:646 통과(:649 'hero.png', :651 'hero-sheet.png', :652 'hero-sheet.json', :654 프레임 filename ['hero 0.png','hero 1.png']). 구현 export.ts:65, :115-116, :127, :167"
+          },
+          {
+            "criterion": "계약 준수(계약 타입 사용, any·as 없음, DOM 미사용, owns 밖 변경 없음)",
+            "passed": true,
+            "evidence": "export.ts:176 `export const exportApi: ExportApi = { png, sheet, sheetLayout }`. `grep -nE 'any|as [A-Z{]|as unknown|document\\.|window\\.|getImageData'` 결과 0건(exit=1). changed_files가 owns 2개와 같다. 같은 시각에 바뀐 다른 파일(commands.ts·store.ts·project.ts·palette-files.ts)은 계획상 W2의 core-commands-store·io-project-palette 소유다. 계약 파일 src/io/types.ts·src/core/types.ts의 수정 시각은 10-13로 이번 작업 중에 바뀌지 않았다"
+          },
+          {
+            "criterion": "pixel-art-domain 픽셀 정확성 규칙(버퍼에서 직접 PNG 인코딩, 정수 배율·최근접 확대, 색 보정 청크 없음)",
+            "passed": true,
+            "evidence": "export.ts:56-58 compositeFrame 결과 버퍼를 bufferApi.scaleNearest로 확대하고 :67·:165 pngApi.encode로 바로 인코딩한다(캔버스 경로 없음). :27 정수 배율만 받는다. export.test.ts:494 청크가 ['IHDR','IDAT','IEND']이고 8비트 RGBA(colorType 6)임을 확인한다. 간격·빈 칸은 bufferApi.create의 투명 값(:121)이다"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/io/export.ts",
+            "line": 127,
+            "problem": "계약 변경 필요. 계약(src/io/types.ts:117)과 export-formats.md 3절에 따라 frames[].filename이 '{문서이름} {i}.png'다. 그런데 export-formats.md 7절이 안내하는 Phaser 3 `this.anims.createFromAseprite(key)`는 프레임 키를 `i.toString()`('0','1',…)으로 만들고(phaser src/animations/AnimationManager.js), `load.aseprite`의 JSONArray 파서는 텍스처 프레임 이름을 `src.filename`('hero 0.png')으로 등록한다(src/textures/parsers/JSONArray.js). 그래서 태그가 생기면 애니메이션 프레임이 텍스처 프레임을 찾지 못한다. Phaser 문서도 Aseprite의 Item Filename을 '{frame}'으로만 두라고 요구한다. MVP는 frameTags가 항상 빈 배열이라 createFromAseprite가 애니메이션을 하나도 만들지 않으므로 지금 당장 생기는 영향은 없다. 구현은 계약대로 동작한다(확인용 테스트 io-export.probe.test.ts '...Phaser createFromAseprite가 찾는 프레임 키...')",
+            "fix_hint": "설계 담당이 계약 주석의 프레임 filename 규칙을 String(i)(Aseprite '{frame}')로 바꾸는 방안과 그대로 두는 방안 중 하나를 고른다. 그대로 두면 ui-dialogs의 Phaser 안내를 createFromAseprite 대신 `this.anims.create({ frames: this.anims.generateFrameNames(key, { prefix: '{이름} ', suffix: '.png', start: 0, end: n-1 }) })`로 바꾼다. 규칙을 바꾸면 export.ts:127과 export.test.ts:595·:613·:623·:654·:670의 기대값을 함께 고친다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/io/export.ts",
+            "line": 45,
+            "problem": "계약 변경 필요. 문서 이름의 경로·예약 문자를 거르지 않아 이름 'hero/run:1'이 파일 이름 'hero/run:1-sheet.png'과 meta.image에 그대로 들어간다(확인용 테스트로 확인). 브라우저는 내려받을 때 '/' 같은 문자를 '_'로 바꾸므로 실제로 저장되는 PNG 이름과 meta.image가 달라진다. 그러면 meta.image로 이미지를 찾는 로더(PixiJS Assets.load 시트 파서 등)가 이미지를 불러오지 못한다. 계약과 documentApi.create·rename 어디에도 이름 문자 규칙이 없다",
+            "fix_hint": "설계 담당이 파일 이름에 쓸 줄기 규칙을 계약에 정한다. 예를 들어 `/\\:*?\"<>|`와 제어 문자를 '_'로 바꾸는 규칙이다. 구현 담당은 baseName(export.ts:45-47)에서 이 규칙을 적용해 ExportedFile.filename과 meta.image가 같은 이름을 쓰게 하고, 'a/b' 이름 문서 테스트를 더한다. projectApi.filename에도 같은 규칙을 적용한다"
+          }
+        ]
+      }
+    },
+    {
+      "id": "io-project-palette",
+      "wave": "W2",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/io/project.ts",
+        "src/io/palette-files.ts",
+        "src/io/project.test.ts",
+        "src/io/palette-files.test.ts"
+      ],
+      "summary": "projectApi(src/io/project.ts)와 paletteFilesApi(src/io/palette-files.ts)를 구현했다. 계약 파일은 고치지 않았고 any와 타입 단언(as)은 쓰지 않았다. DOM도 쓰지 않는다.\n\n[project.ts]\n- serialize: ProjectFileV1을 JSON.stringify한다. 팔레트는 colorApi.toHex로, 셀은 pngApi.encode → base64Api.encode로 적는다. bufferApi.isEmpty인 셀은 넣지 않는다. 순서는 레이어 순서, 그 안에서 프레임 순서다.\n- parse: 문제를 처음 발견한 지점에서 '프로젝트 파일을 열 수 없습니다: …' 형식의 한국어 오류와 ok false를 돌려준다. 검사 순서는 JSON → 최상위 객체 → format → version(파일 값을 문구에 넣음) → width·height → name → palette(colorApi.parseHex) → layers(빈 배열, id 중복, visible, opacity 0~1) → frames(id 중복, duration 범위) → tags(구간, direction) → cels다. cels에서는 layer id, frame 인덱스, png 문자열, 중복 셀, base64, PNG 디코딩, 크기를 본다. format과 version을 먼저 보는 이유는 새 버전 파일의 필드 오류가 버전 오류를 가리지 않게 하려는 것이다. 빠진 셀은 bufferApi.create 투명 버퍼로 채우고, 마지막에 documentApi.validate가 []인지 확인한다. 예상 밖 예외도 ok false로 바꿔 돌려주므로 parse는 예외를 던지지 않는다.\n- 셀 PNG는 IHDR의 너비·높이를 먼저 읽어 문서 크기와 비교한 뒤 디코딩한다. 조작된 파일의 매우 큰 PNG를 풀다가 탭이 멈추지 않게 하려는 것이다. 디코딩한 뒤에도 크기를 다시 비교한다.\n- filename은 `${doc.name}.pxe.json`이다.\n\n[palette-files.ts]\n- hex: 한 줄에 `#?rrggbb` 하나를 받는다. 3자리와 8자리 줄은 계약대로 invalidLines로 센다. 해석은 '#'을 붙여 colorApi.parseHex에 맡긴다(경계 표 B1).\n- gpl: 첫 줄이 'GIMP Palette'인지 확인한다. Name·Columns 줄, '#' 주석, 빈 줄은 건너뛰고, 앞 세 칸이 0~255 정수인 줄만 색으로 읽는다. 머리글이 없으면 colors []와 error를 돌려준다.\n- 공통: BOM과 \\r\\n 줄바꿈을 처리한다. 중복은 RGB로 비교해 처음 나온 색만 남기고 skippedDuplicates로 센다.\n- format은 계약 문자열을 그대로 만든다. 알파는 버리고, gpl의 Name 값에 든 줄바꿈은 공백으로 바꾼다. detectFormat은 확장자를 대소문자 구분 없이 본다.\n\n[계약 주석 범위 안에서 정한 기본값. 검증 담당 확인 필요]\n1. 팔레트 parse에서 색을 하나도 읽지 못하면(빈 파일, 모두 잘못된 줄, 머리글만 있는 gpl) colors []와 error를 돌려준다. 앱이 빈 팔레트를 적용해 기존 팔레트를 지우지 않게 하려는 것이다. 계약 주석의 '파일 전체를 읽을 수 없을 때(예: …)'에 해당하는 경우로 보았다. 관련 코드는 src/io/palette-files.ts의 ColorCollector.result이고, 테스트는 palette-files.test.ts의 '색을 하나도 읽지 못한 hex 파일…', '머리글만 있고 색이 없는 gpl…'이다.\n2. 프로젝트의 name이 빈 문자열이거나 공백뿐이면 불러올 때 DEFAULT_DOC_NAME('sprite')을 쓴다. 공백이 들어간 이름은 그대로 왕복한다.\n3. 모든 화소의 알파가 0이고 RGB만 남은 셀은 계약상 빈 셀이라 저장하지 않고, 불러오면 (0,0,0,0)이 된다. 불투명 화소가 있는 셀 안의 알파 0 화소는 RGB까지 보존되며, 왕복 테스트의 'z' 화소로 확인한다.\n\n[수용 기준과 테스트 대응. 테스트 이름에 기준 문장을 그대로 넣었다]\n- 기준 1(왕복): project.test.ts의 '레이어 2개(하나는 숨김…)…모든 셀 data가 같다'. 4×3 문서, 셀 6개를 손으로 적은 격자와 비교하고 bufferApi.equals로도 비교한다.\n- 기준 2: '빈 셀은 serialize 결과의 cels 배열에 없다'.\n- 기준 3: \"version이 2인 파일은 ok false이고 error 문구에 '2'가 들어간다…\". version 37 사례도 따로 둔다.\n- 기준 4: '셀 PNG 크기가 문서 크기와 다른 파일은 ok false다'. 2×2와 4×4 두 경우를 본다.\n- 기준 5~9: palette-files.test.ts에 같은 이름의 테스트가 있다.\n- 가장자리 사례: 1×1 문서, 레이어·프레임이 하나뿐인 문서, 모든 셀이 빈 문서, 반투명 팔레트 색, CRLF·BOM, 한 단계만 다른 두 색.\n- 잘못된 필드 29가지는 it.each로 검사하며, 사례마다 오류 문구에 들어가야 할 부분까지 확인한다.",
+      "verdict": {
+        "item_id": "io-project-palette",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "레이어 2개(하나는 숨김·불투명도 0.5·이름 변경), 프레임 3개(100·150·80ms), 반투명 화소, 팔레트 8색인 문서를 serialize→parse하면 이름·크기·팔레트·레이어(id·name·visible·opacity)·프레임(id·duration)·모든 셀 data가 같다",
+            "passed": true,
+            "evidence": "src/io/project.test.ts:145-181에서 4×3 문서, 셀 6개를 손으로 적은 격자(toRows)와 bufferApi.equals로 모두 비교한다. 반투명 h(10,20,30,128), 알파 1인 q, 알파 0이고 RGB가 있는 z 화소를 포함한다. 팔레트는 손으로 적은 REF8, 레이어는 [{l1,'몸',true,1},{l2,'외곽선',false,0.5}], 프레임은 [100,150,80]이다. 직접 실행한 결과 check-module.mjs가 'Tests 71 passed (71)', '== 결과: 통과'를 출력했다. 별도 확인용 테스트 _workspace/qa-probes/io-project-palette.probe.test.ts('프레임 id 순서와 레이어 순서가 섞인 문서도…')에서는 프레임 id 순서 f2,f3,f1, 레이어 순서 l2,l1, 앞뒤 공백이 있는 이름, 반투명 팔레트 색, 같은 셀 안 알파 0 화소의 RGB [99,88,77,0]을 왕복했고 모두 같았다(15 passed). 셀은 pngApi.encode(cel)로 RGBA 버퍼에서 바로 인코딩한다(project.ts:24, 캔버스를 거치지 않음)."
+          },
+          {
+            "criterion": "빈 셀은 serialize 결과의 cels 배열에 없다",
+            "passed": true,
+            "evidence": "project.ts:23 `if (cel === undefined || bufferApi.isEmpty(cel)) return;`. project.test.ts:247-256은 cels가 정확히 [l1/0, l1/1, l2/1, l2/2]인지 비교하고, 빈 셀 l1/f3, l2/f1이 빠진 것을 확인한다. 확인용 테스트에서도 셀 6칸 중 화소가 있는 3칸만 [{l2,1},{l1,0},{l1,2}]로 나왔다."
+          },
+          {
+            "criterion": "version이 2인 파일은 ok false이고 error 문구에 '2'가 들어간다. JSON이 아닌 문자열과 format이 다른 파일도 ok false다",
+            "passed": true,
+            "evidence": "project.ts:82-83은 `파일 버전(${v})이 …`로 파일 값을 문구에 넣는다. project.test.ts:291-313은 version 2, 깨진 JSON, 한국어 문자열, format 'aseprite'를 검사하고, :315-324는 version 37, :326-337은 '버전(2)'라는 정확한 문구를 확인한다. 확인용 테스트에서는 version 1.5, \"1\", null, 필드 없음, '<xml/>', format 'pixel-editor-project-x'가 모두 ok false였고, 문구에서 '(2)'를 확인했다."
+          },
+          {
+            "criterion": "셀 PNG 크기가 문서 크기와 다른 파일은 ok false다",
+            "passed": true,
+            "evidence": "project.ts:236-239는 IHDR을 미리 읽어 크기를 비교하고, 디코딩한 뒤 checkCelSize로 다시 비교한다. project.test.ts:351-371은 4×3 문서에 2×2와 4×4 PNG를 넣어 문구에 '2×2', '4×3', '4×4'가 들어가는지 확인한다. 확인용 테스트에서는 Node zlib로 따로 만든 2×3 PNG를 3×2 문서에 넣었을 때 ok false였다. IHDR이 60000×60000인 PNG는 디코딩하지 않고 200ms 안에 '60000×60000' 문구로 거절했다."
+          },
+          {
+            "criterion": "'08f8f8', '#C808F8', 빈 줄, 'zzz', '08f8f8'을 한 줄씩 담은 hex 텍스트를 parse하면 colors는 [#08f8f8, #c808f8], skippedDuplicates 1, invalidLines 1이다",
+            "passed": true,
+            "evidence": "palette-files.test.ts:23-29는 입력 '08f8f8\\n#C808F8\\n\\nzzz\\n08f8f8\\n'에 대해 colors [CYAN, MAGENTA](손으로 적은 RGBA), skippedDuplicates 1, invalidLines 1, error undefined를 확인한다. 확인용 테스트는 같은 입력을 CRLF 줄바꿈으로 바꿔도 결과가 같음을 확인했다. 해석은 palette-files.ts:58의 `colorApi.parseHex(`#${m[1]}`)`가 맡으므로 경계 B1 요구를 지킨다."
+          },
+          {
+            "criterion": "참고 화풍 8색(#080808, #08f8f8, #c808f8, #f8f8f8, #c8c8d8, #181828, #f8e8c8, #f8d808)을 hex·gpl 각각 format→parse하면 순서와 값이 같다",
+            "passed": true,
+            "evidence": "palette-files.test.ts:135-159는 hex 출력 문자열 전체와 parse한 RGBA 8개를 손으로 적은 값과 비교하고, gpl 왕복 결과가 같은지도 확인한다. 확인용 테스트에서는 GIMP 형식으로 손으로 적은 8색 gpl(BOM, 탭, 공백 정렬 포함)을 읽은 결과가 순서와 값 모두 일치했다. format(gpl)의 색 줄이 '248 216 8\\t#f8d808'로 계약 형식과 같은 것도 확인했다."
+          },
+          {
+            "criterion": "gpl 텍스트에서 '#' 주석, Name 줄, Columns 줄은 무시하고, '  8 248 248 cyan'은 #08f8f8로 읽으며, '300 0 0'은 invalidLines로 센다",
+            "passed": true,
+            "evidence": "palette-files.ts:83은 빈 줄, '#'으로 시작하는 줄, GPL_META_LINE에 맞는 줄을 건너뛰고, :65-69 readChannel은 255를 넘는 값을 null로 돌려준다. palette-files.test.ts:62-79는 'Name: neon', 'Columns: 4', '#', '# 주석 줄', '  8 248 248 cyan', '300 0 0'을 넣어 colors [CYAN, MAGENTA], invalidLines 1을 확인한다."
+          },
+          {
+            "criterion": "'GIMP Palette' 머리글이 없는 gpl 텍스트는 colors []와 error 문구를 돌려준다",
+            "passed": true,
+            "evidence": "palette-files.ts:72-79는 첫 줄이 'GIMP Palette'가 아니면 colors []와 한국어 error를 돌려준다. palette-files.test.ts:89-94는 colors [], 한글이 든 error, 문구에 'GIMP Palette'가 들어가는지를 확인한다. 확인용 테스트에서 '8 248 248 cyan\\n'을 넣었을 때도 같은 결과였다."
+          },
+          {
+            "criterion": "detectFormat('a.HEX')는 'hex', detectFormat('b.gpl')은 'gpl', detectFormat('c.txt')는 null이다",
+            "passed": true,
+            "evidence": "palette-files.ts:118-123은 소문자로 바꾼 뒤 endsWith로 확장자를 판정한다. palette-files.test.ts:170-174가 세 경우를 그대로 확인하고, :176-181과 확인용 테스트('dir/x.Hex', 'X.GPL', 'x.hexx')가 경계 사례를 확인했다."
+          },
+          {
+            "criterion": "계약 준수(계약 타입 사용, any·as 단언 없음, owns 밖 변경 없음, DOM 미사용)",
+            "passed": true,
+            "evidence": "grep 결과 owned 구현 파일에는 ' as ', any, document./window./btoa/Buffer 사용이 없다. project.ts:292와 palette-files.ts:125는 각각 ProjectApi, PaletteFilesApi 타입으로 내보낸다. 계약 파일 src/io/types.ts와 src/core/types.ts의 수정 시각은 Oct 13으로 바뀌지 않았다. 구현 담당이 보고한 changed_files는 owns 4개와 같다. `npx tsc --noEmit -p tsconfig.json`은 exit 0, `npx vitest run src/`는 17 files, 388 tests passed였다."
+          },
+          {
+            "criterion": "구현 담당이 정한 기본값 3가지가 계약·소비자와 맞는가",
+            "passed": true,
+            "evidence": "(1) 색이 0개인 팔레트 파일에 error를 돌려주는 동작은 소비자 계약 src/debug/types.ts:142 '읽을 수 없거나 색이 0개면 ok=false'와 맞는다. (2) 빈 이름을 'sprite'로 바꾸는 동작은 documentApi.create(src/core/document.ts의 `trimmed === '' ? DEFAULT_DOC_NAME`)와 같은 규칙이다. (3) 모든 알파가 0인 셀을 빼는 동작은 src/io/types.ts ProjectFileV1.cels 주석 '빈 셀(모든 알파 0)은 넣지 않는다'와 맞는다. 확인용 테스트에서 필드를 무작위로 2000회 바꿔 봤고, parse는 예외를 던지지 않았다. ok true인 결과는 모두 validate가 []였고, ok false인 결과의 문구는 모두 '프로젝트 파일을 열 수 없습니다: '로 시작했다."
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/io/project.ts",
+            "line": 181,
+            "problem": "pngSize가 바이트 12~15의 청크 이름이 'IHDR'인지 보지 않고 16·20번째 바이트를 크기로 읽는다. 첫 청크가 IHDR이 아닌 PNG는 결과가 ok false로 맞지만, 실제 원인과 다른 문구가 나온다. 확인용 테스트 출력은 \"셀(레이어 'l1', 프레임 0)의 PNG 크기(7×9)가 문서 크기(2×2)와 다릅니다.\"였다.",
+            "fix_hint": "pngSize에서 서명을 확인한 뒤 `String.fromCharCode(bytes[12], bytes[13], bytes[14], bytes[15]) !== 'IHDR'`이면 null을 돌려준다. 그러면 pngApi.decode가 '첫 청크가 IHDR이 아닙니다' 오류를 내고 decodePng가 그 문구를 전달한다."
+          }
+        ]
+      }
+    },
+    {
+      "id": "render-canvas",
+      "wave": "W2",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/render/onion.ts",
+        "src/render/renderer.ts",
+        "src/render/onion.test.ts"
+      ],
+      "summary": "onionApi(src/render/onion.ts)와 rendererApi(src/render/renderer.ts)를 구현했다. 계약은 바꾸지 않았다.\n\nonion.build: compositeApi.compositeFrame 결과를 틴트한다. 알파가 0보다 큰 화소는 틴트 RGB에 원래 알파를 두고, 알파 0 화소는 (0,0,0,0)으로 둔다. 목록은 거리가 먼 프레임부터 넣고, 거리가 같으면 before를 after보다 먼저 넣는다. opacity는 settings.opacity/k다. 처음과 끝을 넘어 돌지 않는다(D18). before·after는 0~3 정수로, opacity는 0~1로 자른다. 범위 밖 frameIndex를 받으면 Error를 던진다. DOM을 쓰지 않는다.\n\nrenderer: 좌표 계산은 순수 함수 planRender(추가 export, 다른 모듈은 쓰지 않음)에 모았고 render는 그 결과대로 칠하기만 한다. 칠하는 순서는 바깥 배경, 문서 원점에 맞춘 체커보드 패턴, 어니언, 현재 프레임, 격자, 대칭 축, 선택 점선, 커서 순이다. 격자는 안쪽 화소 경계마다 1 장치 화소 선이며 캔버스에 보이는 선만 만든다. 대칭 축은 문서 좌표 (axis2+1)/2(화소 인덱스로 axis2/2) 위치에 그리는 2 장치 화소 폭 시안 선이다. 커서는 footprint 화소를 주 색 50%로 칠한다. 지우개이거나 주 색 알파가 0이면 화소 묶음의 바깥 테두리를 흰색으로 그린다. 문서 밖 점과 중복 점은 뺀다. 격자·축·선택·커서 색은 renderer.ts 안의 상수이고, 바깥 배경과 체커보드 색은 CANVAS_COLORS와 CHECKER_CELL_PX만 쓴다. 어니언 결과는 (doc 객체, revision, 프레임, 프레임 수, onion 설정 값)이 같으면 다시 계산하지 않는다. live 획 중에는 revision이 그대로이고 활성 셀만 바뀌기 때문이다. activeFrame은 그리기 전에 범위 안으로 맞춘다.\n\n테스트 위치: owns에 테스트 파일이 onion.test.ts 하나뿐이라 planRender 검사와 renderer.ts 파일 검색 검사도 이 파일에 넣었다. 수용 기준 9개를 테스트 24개로 검사한다. 비(브라우저) 기준 1~4와 파일 검색 기준 9는 테스트 이름에 기준 문장을 그대로 넣었다. (브라우저) 기준은 계산 가능한 부분만 Node 테스트로 썼다. zoom 8에서 화소 (0,0)이 (272,172)부터 8×8 칸인지, zoom 3이거나 showGrid false일 때 격자선이 0개인지, build 전후 셀 해시가 같은지를 검사한다.\n\n브라우저에서 확인할 위치:\n- image-rendering pixelated: src/render/renderer.ts:213\n- render마다 imageSmoothingEnabled=false: src/render/renderer.ts:327\n- syncSize의 반올림 크기 지정: src/render/renderer.ts:227-228\n- syncSize에서 크기를 바꾼 직후 imageSmoothingEnabled=false 재지정: src/render/renderer.ts:233\n- putImageData로 보조 캔버스에 올림: src/render/renderer.ts:262\n- 정수 배율 drawImage: src/render/renderer.ts:266\n- 어니언 그리기: src/render/renderer.ts:355\n- 격자 그리기: src/render/renderer.ts:368\n- 바깥 배경 CANVAS_COLORS.outside: src/render/renderer.ts:336\n- 체커보드 checkerA·checkerB: src/render/renderer.ts:197-199\n\nDOM 렌더 경로(render·syncSize)는 Node에서 실행하지 않았다. 브라우저 동작은 검증 담당의 브라우저 확인이 필요하다.",
+      "verdict": {
+        "item_id": "render-canvas",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "5프레임 문서의 2번 프레임에서 before 1·after 1로 build하면 1번(before)과 3번(after) 두 개를 돌려주고, 0번 프레임에서는 after 하나만 돌려준다",
+            "passed": true,
+            "evidence": "직접 실행: node .claude/skills/editor-build/scripts/check-module.mjs src/render/onion.ts src/render/renderer.ts src/render/onion.test.ts → '타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건', 'Tests 24 passed (24)', '결과: 통과'. 해당 테스트는 src/render/onion.test.ts:115이고, 손으로 적은 격자 ['.R...']·['...B.']·['.B...']와 frameIndex·side를 비교한다. 구현은 src/render/onion.ts:63-66이며 frameIndex-k>=0, frameIndex+k<count 조건으로 처음과 끝을 넘지 않는다"
+          },
+          {
+            "criterion": "before 2이면 거리 1의 opacity는 settings.opacity, 거리 2는 settings.opacity/2이고 목록에서 거리 2가 먼저 나온다",
+            "passed": true,
+            "evidence": "src/render/onion.test.ts:137 테스트는 opacity 0.4일 때 순서 [[0,'before'],[1,'before']], layers[0].opacity≈0.2, layers[1].opacity===0.4를 손 계산 값으로 단언하고 통과했다. :148에서 before 3·after 3일 때 [0,4,1,3] 순서도 확인한다. 구현은 onion.ts:47 opacity/distance와 onion.ts:63의 k를 큰 값부터 도는 루프다"
+          },
+          {
+            "criterion": "틴트 버퍼의 불투명 화소는 틴트 색 RGB와 원래 알파를 갖고 투명 화소는 투명이다",
+            "passed": true,
+            "evidence": "src/render/onion.test.ts:162 테스트는 알파 255→B, 알파 128→b, RGB가 있고 알파 0→'.', 숨긴 레이어→'.', opacity 0.5 레이어→round(127.5)=128을 손으로 적은 격자 ['BBb.','.b..'], ['...r','....']로 비교하고 통과했다. 구현은 onion.ts:30-37로, a===0이면 0으로 둔 새 버퍼를 건너뛰고 그 밖에는 틴트 RGB와 원래 a를 쓴다"
+          },
+          {
+            "criterion": "settings.enabled가 false면 []이고, build 전후 모든 셀 data가 같다",
+            "passed": true,
+            "evidence": "src/render/onion.test.ts:196 테스트는 enabled false일 때 []인지, 켠 상태로 build한 뒤에도 celHashes와 bufferApi.equals 사본 비교가 같은지 확인하고 통과했다. 구현은 onion.ts:52에서 일찍 반환하고 onion.ts:27에서 새 버퍼를 쓴다"
+          },
+          {
+            "criterion": "(브라우저) render 뒤 canvas의 computed image-rendering이 'pixelated'이고 2D 컨텍스트 imageSmoothingEnabled가 false다. 창 크기를 바꿔 syncSize가 true를 돌려준 뒤 render해도 false다",
+            "passed": true,
+            "evidence": "코드 경로는 renderer.ts:213 canvas.style.imageRendering='pixelated', :233 크기 변경 직후 false 재지정, :327 render마다 false 지정이다. 실제 Chrome(headless, Vite 개발 서버)에서 확인용 페이지 _workspace/qa-probes/browser/render-canvas.html을 DPR 2와 1로 실행했다. 출력(_workspace/tmp/render-canvas-browser-dpr2.txt): \"computedImageRendering\":\"pixelated\", \"smoothingAfterRender\":false, CSS 520×330으로 바꾼 뒤 \"syncAfterResize\":true, \"sizeAfterResize\":[1040,660], \"smoothingAfterResizeRender\":false. 가짜 컨텍스트 확인 테스트 _workspace/qa-probes/render-canvas.fakectx.test.ts(8 passed)에서는 크기를 대입해 컨텍스트를 기본값으로 되돌린 뒤 render해도 모든 drawImage 시점에 smoothing이 false였다. 브라우저 확인 대기(앱 조립 후 #pxe-canvas에서 재확인)"
+          },
+          {
+            "criterion": "(브라우저) zoom 8, 문서 32×32에서 문서 화소 (0,0)은 장치 좌표 (originX, originY)부터 8×8 칸으로 그려지고 화소 경계가 흐리지 않다",
+            "passed": true,
+            "evidence": "Chrome DPR 2 출력: \"origin\":[272,172], \"pixel00Block8x8AllRed\":true(getImageData(272,172,8,8)의 64화소가 모두 (255,0,0,255)), \"leftOfOrigin\":[27,27,34,255](CANVAS_COLORS.outside), \"below00\" 빨강, \"pixel01Row\" 순수 초록, \"pixel10SecondCol\"·\"pixel10LastCol\" 순수 파랑이라 경계에 보간 색이 없다. 첫 열 [41,41,255]는 흰 0.16 격자선과 섞인 값으로 0+255×0.16=40.8이다. DPR 1에서도 origin [72,22]로 같은 결과가 나왔다. 코드는 renderer.ts:261-262 putImageData, :266 drawImage(scratch, 272,172,256,256)이고, 가짜 컨텍스트 테스트가 인자 [272,172,256,256]과 보조 캔버스 32×32를 확인했다. 단위 테스트 onion.test.ts:264도 있다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) zoom 3이거나 showGrid가 false면 격자선이 없다",
+            "passed": true,
+            "evidence": "Chrome 출력에서 투명 32×32 문서의 문서 영역 중 체커 두 색이 아닌 화소 수가 \"gridZoom3\":0, \"gridZoom8Off\":0이었다. 대조군 \"gridZoom8On_control\":14911은 31×256×2−31²=14911로 손 계산과 같고, \"gridZoom4On_control\":6975는 31×128×2−961=6975로 같다. 코드는 renderer.ts:68 조건(!showGrid || z < GRID_MIN_ZOOM이면 [])과 :368이다. 단위 테스트 onion.test.ts:279가 있다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 어니언 스킨을 켜고 render해도 __pxe.celHash 값이 바뀌지 않는다",
+            "passed": true,
+            "evidence": "__pxe는 W4 항목이라 아직 없어 bufferApi.hash로 대신 확인했다. Chrome에서 4프레임 문서에 onion {enabled:true, before:3, after:3, opacity:1}을 켜고 모든 프레임을 render한 결과 \"celHashUnchangedWithOnion\":true였다. 어니언이 실제로 그려졌는지도 \"onionBeforePixel\":[149,61,67](틴트 (240,64,64,128)을 checkerA 위에 그린 값, 손 계산 149.4/61/67)과 \"onionAfterPixel\":[61,93,155]로 확인했다. 가짜 컨텍스트 테스트 '어니언 스킨을 켜고 render해도 모든 셀 해시가 같다'도 통과했다. 코드는 onion.ts:27 새 버퍼, composite.ts:44 새 out 버퍼, renderer.ts:261 img.data.set(셀은 읽기만 한다)이다. 브라우저 확인 대기(__pxe.celHash로 재확인)"
+          },
+          {
+            "criterion": "renderer.ts의 코드(주석 제외)에 getComputedStyle 호출과 'var(--' 문자열이 없고, 바깥 배경·체커보드 색은 CANVAS_COLORS에서 가져온다(파일 검색으로 확인)",
+            "passed": true,
+            "evidence": "직접 실행한 grep -n -E \"getComputedStyle|var\\(--|#1b1b22|#3a3a46|#2e2e38|getImageData\" src/render/renderer.ts의 결과가 0건이다(주석 포함). 사용 위치는 renderer.ts:336 ctx.fillStyle = CANVAS_COLORS.outside, :197 CANVAS_COLORS.checkerA, :199 CANVAS_COLORS.checkerB, :192 CHECKER_CELL_PX다. onion.test.ts:424 파일 검사 테스트도 통과했다"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/render/renderer.ts",
+            "line": 176,
+            "problem": "어니언 캐시 키(doc, revision, frame, frameCount, settings)는 '다른 프레임 셀은 기록(revision 증가)으로만 바뀐다'고 가정한다. 하지만 Transaction.cel(layerId, frameId)은 아무 프레임이나 받고, cancel은 revision을 바꾸지 않는다. 그래서 획 도중 활성 프레임을 옮겨 render한 뒤 획을 취소하면, 셀은 투명으로 돌아왔는데도 어니언에는 취소된 화소의 틴트가 다음 revision까지 남는다. _workspace/qa-probes/render-canvas.fakectx.test.ts의 '획 도중 활성 프레임을 옮긴 뒤 획을 취소하면' 테스트로 재현했다. 셀은 [0,0,0,0]인데 어니언 버퍼는 [240,64,64,255]다. 수용 기준에는 영향이 없고, 획 도중 프레임 이동과 취소가 함께 일어나야 나타난다",
+            "fix_hint": "다음 중 하나를 택한다. (1) core 액션의 frame.select·frame.prev·frame.next 처리에서 진행 중인 트랜잭션을 먼저 취소하도록 해 활성 프레임 밖 셀이 live로 바뀌지 않게 한다(core-commands-store·W3 액션 쪽). (2) 렌더러에서 캐시를 쓰려면 live 알림마다 바뀌는 값이 키에 있어야 하므로, 계약에 그런 값을 추가하는 것은 '계약 변경 필요'로 설계 담당에게 넘긴다. 당장은 renderer.ts:277 비교에 '어니언 프레임 중 하나라도 활성 트랜잭션이 건드린 셀이면 다시 계산'하는 조건을 둘 방법이 없으므로 (1)을 권한다"
+          }
+        ]
+      }
+    },
+    {
+      "id": "core-actions",
+      "wave": "W3",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/core/actions.ts",
+        "src/core/effects.ts",
+        "src/core/actions.test.ts",
+        "src/core/effects.test.ts"
+      ],
+      "summary": "actionsApi를 구현했습니다(src/core/actions.ts). CoreAction의 46개 type을 모두 switch(src/core/actions.ts:790)로 처리하고, default 분기에서 never 검사를 합니다(src/core/actions.ts:889-892의 `const unhandled: never = action;`). 처리 중 나는 예외는 apply에서 잡아 ok false와 message로 돌려줍니다. 타입 밖 type이 들어오거나 action이 null이어도, 구독자가 예외를 던져도 같은 방식으로 처리합니다.\n\n범위 효과는 계약 밖 내부 모듈인 src/core/effects.ts에 effectsApi(scopeTargets, applyOutline, applyColorReplace)로 두었습니다. 범위에 드는 모든 셀을 트랜잭션 하나에서 outlineApi로 처리하고 commit하므로 실행 취소 한 단계가 됩니다. 도중에 예외가 나면 cancel로 되돌린 뒤 다시 던집니다. clip은 selection입니다.\n\n명세에 없는 내부 결정:\n1. 획 처리: 문서나 도구를 바꾸는 액션은 명령을 만들기 전에 진행 중인 트랜잭션을 cancel하고 notifyLivePixels로 화면을 다시 그리게 합니다(ENDS_STROKE 매핑 표, actions.ts:229). 이렇게 해야 획 도중 frame.duplicate를 해도 확정되지 않은 화소가 사본에 들어가지 않습니다. 이 동작은 테스트로 확인했습니다.\n2. 알림 seq: 저장소마다 WeakMap에 마지막 seq를 기억합니다. 새 seq는 max(기억한 값, 현재 notice.seq)+1입니다. 그래서 notice.clear 뒤에도 seq가 1로 돌아가지 않습니다. 명세의 '없으면 1'은 첫 알림에서만 성립합니다.\n3. 결과 알림: 패널이 ActionResult.message를 보이지 않으므로 다음 경우에 info 알림을 함께 띄웁니다.\n   - palette.add로 중복 색을 넣을 때: '이미 팔레트에 있는 색입니다'\n   - 외곽선·색 교체가 성공했을 때: 칠하거나 바꾼 화소 수\n   - 바뀐 화소가 없을 때: '바뀐 화소가 없습니다'\n   잘린 화소가 있으면 warn 알림 '외곽선 N화소가 캔버스 밖으로 잘렸습니다'를 띄웁니다.\n4. 활성 상태 처리:\n   - frame.move 뒤 activeFrame은 옮긴 프레임의 새 인덱스입니다.\n   - frame.remove로 활성 프레임보다 앞 프레임을 지우면 activeFrame을 1 줄여 같은 프레임을 가리키게 합니다.\n   - layer.remove 뒤 활성 레이어는 저장소 규칙을 따릅니다.\n5. 실행 취소와 진행 중인 획: 기록 없이 진행 중인 획만 있을 때 edit.undo를 하면 획은 취소되지만 ok는 history.undo() 결과(false)를 그대로 따릅니다.\n6. 줌: zoomIn·zoomOut의 다음·이전 단계 규칙은 viewportApi.stepZoom 계약과 같습니다(끝이면 그대로). pan은 round 결과에서 -0을 0으로 바꿉니다.\n7. 변경 없음 처리: 바뀐 값이 없는 설정 액션은 store.set을 부르지 않고 ok true와 message를 돌려줍니다.\n\n테스트:\n- 수용 기준 18개를 테스트 이름에 그대로 적었습니다. 전체 테스트는 105개입니다.\n- type 표 EXAMPLES는 매핑 타입이라 CoreAction에 type이 늘면 타입 검사가 실패합니다. 표는 type마다 기대 ok도 함께 검사합니다.\n- never 검사 기준은 소스를 읽어 확인하는 테스트와, 타입 밖 type이 들어왔을 때 ok false를 확인하는 테스트로 검사합니다.\n- 화소 결과는 모두 손으로 적은 ASCII 격자로 비교합니다. 이중 외곽선은 9×7, layer 범위는 3프레임, 잘림 경고는 3×3에서 3곳, 색 교체는 2레이어×2프레임 사례입니다.\n- 가장자리 사례로 1×1 문서의 외곽선(4곳 잘림, 기록 없음), 빈 셀, 프레임이 하나뿐일 때 prev·next, 마지막 레이어·프레임 삭제, 이미 투명한 선택 영역을 넣었습니다.\n- 변이 9개를 넣어 확인했습니다. 대부분은 1~3개 테스트가 실패했습니다. 다만 그중 1개는 실제 동작을 바꾸지 못한 변이라 판정에서 뺐습니다.\n  - 프레임 넘김 경계\n  - pan 계산\n  - 셀마다 트랜잭션 분리\n  - 획 취소 누락\n  - 레이어 삽입 위치\n  - clip 누락\n  - seq\n  - frame.move 활성 프레임",
+      "verdict": {
+        "item_id": "core-actions",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "자체 검사 재실행",
+            "passed": true,
+            "evidence": "node .claude/skills/editor-build/scripts/check-module.mjs (owns 4개) → '== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건', 'Test Files 2 passed (2) Tests 105 passed (105)', '== 결과: 통과'. 추가로 npx tsc --noEmit -p . 오류 0건, npx vitest run src/core → 'Test Files 12 passed (12) Tests 303 passed (303)'"
+          },
+          {
+            "criterion": "CoreAction의 모든 type마다 예시 액션 하나씩을 새 저장소에 apply해도 예외가 나지 않고 ActionResult를 돌려준다(테스트에 type 목록을 표로 둔다)",
+            "passed": true,
+            "evidence": "actions.test.ts:112-159 EXAMPLES는 { [K in ActionType]: [ActionOf<K>, boolean] } 매핑 타입 표이고 type마다 기대 ok를 손으로 적었다. actions.test.ts:164-176이 46행을 모두 apply한다. types.ts의 CoreAction 유니언 멤버 수를 awk로 세면 46개로 표 행 수와 같다. 확인용 테스트 _workspace/qa-probes/core-actions.probe.test.ts '경계 사례: 타입 밖 입력' 23건(필드 누락 JSON, '{}', 문자열 액션)도 예외 없이 ok false이고 문서가 그대로였다(39 passed)"
+          },
+          {
+            "criterion": "actions.ts의 switch는 default에서 never 검사를 한다(파일:줄로 확인)",
+            "passed": true,
+            "evidence": "src/core/actions.ts:790 `switch (action.type) {`, :889-892 `default: { const unhandled: never = action; return fail(...) }`. 변이 확인: actions.ts 사본에서 case 'notice.clear'만 지운 _workspace/qa-probes/core-actions-never/actions-mut.ts를 타입 검사하면 'actions-mut.ts(887,13): error TS2322: Type '{ readonly type: \"notice.clear\"; }' is not assignable to type 'never'.'이 나고, 지우지 않은 사본은 오류 0건이다"
+          },
+          {
+            "criterion": "layer.add 뒤 레이어가 2개이고 새 레이어가 활성이며 이름이 '레이어 2'다. edit.undo 뒤 레이어 1개이고 activeLayerId가 남은 레이어다",
+            "passed": true,
+            "evidence": "actions.test.ts:222-235. 구현은 actions.ts:413 `at = layerIndex(활성)+1` 뒤 :414 execute, :416 새 레이어를 활성으로 둔다. 확인용 테스트: 3레이어 중 l2가 활성일 때 layer.add → ['l1','l2','l4','l3'], 활성 l4, 이름 '레이어 4', undo 뒤 활성 레이어가 문서에 있다(통과)"
+          },
+          {
+            "criterion": "프레임 1개 문서에서 frame.duplicate를 5번 하면 프레임 6개, activeFrame 5이고 각 사본 셀은 복제 시점 원본과 같다",
+            "passed": true,
+            "evidence": "actions.test.ts:270-290: 복제할 때마다 사본에 화소를 더 칠하고 6개 셀을 손으로 적은 격자 ['#.....'..'#####.']와 비교한다. 확인용 테스트: 2레이어 문서에서 5번 복제한 뒤 원본을 고쳐도 사본 5개가 ['a.k']/['.c.'] 그대로이고, 연속 복제 시 activeFrame이 [1,2,3,4,5]다(통과)"
+          },
+          {
+            "criterion": "frame.next는 마지막 프레임에서 0으로, frame.prev는 0에서 마지막으로 간다",
+            "passed": true,
+            "evidence": "actions.ts:511 `(activeFrame + dir + n) % n`. actions.test.ts:303-312(3프레임). 확인용 테스트 4프레임: prev 0→3, next 3→0, next 0→1(통과)"
+          },
+          {
+            "criterion": "palette.add에 이미 있는 색을 주면 팔레트 길이가 그대로이고 ok true와 message가 있다. 새 색은 끝에 붙고 edit.undo로 빠진다",
+            "passed": true,
+            "evidence": "actions.test.ts:385-399: 중복 #08f8f8 → ok true, message '이미 팔레트에 있는 색입니다', 길이 15, undoDepth 0. 새 색 #123456이 끝에 붙고 undo 뒤 DEFAULT_HEX와 같다. 구현 actions.ts:531-540"
+          },
+          {
+            "criterion": "palette.move {from:0,to:2}와 palette.set은 각각 실행 취소 한 단계다",
+            "passed": true,
+            "evidence": "actions.test.ts:401-416: move 뒤 앞 3색 ['#181828','#282838','#080808'], undoDepth 1, set 뒤 undoDepth 2, undo 두 번이 각 단계를 하나씩 되돌린다. 구현은 모두 commandsApi.setPalette(actions.ts:527-578)"
+          },
+          {
+            "criterion": "color.swap은 primary와 secondary를 맞바꾼다",
+            "passed": true,
+            "evidence": "actions.ts:799-801. actions.test.ts:436-445에서 primary=CYAN, secondary=MAGENTA로 둔 뒤 swap 결과를 확인한다"
+          },
+          {
+            "criterion": "selection.delete는 활성 셀의 선택 영역만 투명으로 만들고 undo 한 번으로 돌아온다. 선택 영역이 없으면 ok false다",
+            "passed": true,
+            "evidence": "actions.ts:352-367(트랜잭션 하나에서 clearRect 후 commit). actions.test.ts:453-472: 2레이어×2프레임 중 활성 셀만 ['#..#','#..#','####']이고 나머지 3셀은 그대로, undo 1회로 복원, 선택 없으면 ok false. 확인용 테스트: 3프레임 중 가운데 프레임, 문서 밖으로 넘친 선택 영역도 잘린 칸만 지운다(통과)"
+          },
+          {
+            "criterion": "실루엣에 outline.apply(scope 'cel', outside, 4, #080808) 뒤 outline.apply(같은 설정, #08f8f8)를 실행하면 결과가 ASCII 기대 격자와 같고 각각 실행 취소 한 단계다",
+            "passed": true,
+            "evidence": "actions.test.ts:511-551. 9×7 기대 격자 두 개를 손으로 다시 계산해 보니 4이웃 바깥쪽 규칙의 결과와 칸마다 같았다(예: 4행 '...k#k...' → '..ck#kc..'). undoDepth 1→2이고 undo 1회마다 이전 격자로 돌아간다"
+          },
+          {
+            "criterion": "프레임 3개에서 outline.apply scope 'layer'는 세 프레임 셀을 모두 바꾸고 undo 한 번으로 셋 다 돌아온다",
+            "passed": true,
+            "evidence": "actions.test.ts:553-572(범위 밖 아래 레이어가 그대로인지도 확인), effects.test.ts:111-133. 범위 처리는 effects.ts:91-107 runInTransaction(트랜잭션 하나, 예외 시 cancel 후 다시 던짐). 확인용 테스트: scope 'frame'·'all'도 undoDepth 1이고 undo 1회로 4셀 모두 복원, redo 1회로 재적용(통과)"
+          },
+          {
+            "criterion": "실루엣이 캔버스 가장자리에 닿아 clipped가 생기면 notice.level이 'warn'이고 text에 잘린 화소 수가 들어간다",
+            "passed": true,
+            "evidence": "actions.ts:732-737. actions.test.ts:574-585(3×3, 잘린 위치 3곳을 손으로 셈), :587-596(1×1, 4곳). 확인용 테스트: 8이웃 모서리 화소 → '외곽선 5화소가 캔버스 밖으로 잘렸습니다'(통과). 단, 선택 영역이 있으면 경고가 나오지 않는다(문제 목록 4번)"
+          },
+          {
+            "criterion": "colorReplace.apply(#08f8f8→#c808f8, scope 'all')는 모든 레이어·프레임의 #08f8f8 화소를 바꾸고 다른 색 화소 수는 그대로이며 undo 한 번으로 돌아온다. from과 to가 같으면 ok false다",
+            "passed": true,
+            "evidence": "actions.test.ts:639-670: 4셀 격자 비교, 문자별 개수(tally)로 다른 색 수 보존 확인, undoDepth 1, undo 후 복원, from=to → ok false·undoDepth 0. 구현 actions.ts:747-765. 확인용 테스트: scope 'layer'+선택 영역 → 활성 레이어 두 프레임의 선택 칸만 바뀐다(통과)"
+          },
+          {
+            "criterion": "view.zoomIn은 zoom 8·pan (10,-6)을 zoom 12·pan (15,-9)로 바꾸고 zoom 64에서는 그대로 둔다. view.zoomOut은 zoom 1에서 그대로 둔다",
+            "passed": true,
+            "evidence": "actions.ts:218-225 stepZoom, :606-620 pan=round(pan×z'/z). actions.test.ts:685-698, :700-709. 확인용 테스트: 1→2 pan(3,-3)→(6,-6), 64→48 pan(10,-10)→(8,-7)(통과). 경계 B17: render/viewport.ts:118-125 stepZoom은 ZOOM_LEVELS 값에서는 같은 결과이고, 목록 밖 값의 끝 처리만 다르다(MAX_ZOOM·MIN_ZOOM 반환). 이 차이는 이 항목 범위 밖이다"
+          },
+          {
+            "criterion": "document.new {width:16,height:16}은 문서를 16×16으로 바꾸고 undoDepth 0, dirty false다. width 0이면 ok false이고 문서가 그대로다",
+            "passed": true,
+            "evidence": "actions.ts:373-383(create 실패 시 RangeError를 잡아 ok false, 성공 시 store.replaceDocument). actions.test.ts:727-745: 문서 객체가 같은 객체로 남는지(toBe) 확인한다"
+          },
+          {
+            "criterion": "기록이 없을 때 edit.undo는 ok false다. 활성 트랜잭션이 있을 때 edit.undo를 실행하면 그 트랜잭션의 셀이 시작 전으로 돌아간다",
+            "passed": true,
+            "evidence": "actions.ts:802-805, :897-901(ENDS_STROKE의 edit.undo=true → cancelStroke → notifyLivePixels). actions.test.ts:771-795: 진행 중 획 셀 ['.#.']→['...'], 확정 획+진행 중 획 → ['...'], redo → ['#..']. :797-807 live 알림 1회"
+          },
+          {
+            "criterion": "frame.setDuration {ms:150}과 layer.setProps {props:{opacity:0.5}}는 활성 프레임·레이어에 적용되고 각각 실행 취소할 수 있다",
+            "passed": true,
+            "evidence": "actions.test.ts:360-375: 활성 프레임 1·활성 레이어 l2에만 적용([100,150], [1,0.5]), undoDepth 2, undo가 하나씩 되돌린다"
+          },
+          {
+            "criterion": "notice.show를 두 번 하면 seq가 1 늘고, notice.clear 뒤 notice는 null이다",
+            "passed": true,
+            "evidence": "actions.test.ts:860-872: seq 1 → 2, clear 뒤 null. 확인용 테스트: show·show·clear·show의 마지막 seq는 3이다. 명세 문구 '없으면 1'과 다르다(문제 목록 1번)"
+          },
+          {
+            "criterion": "계약 준수: 계약 타입 사용, 경계의 any·as 단언, owns 밖 변경, DOM 미사용",
+            "passed": true,
+            "evidence": "grep -nE '\\bas [A-Z{]|: any|<any>|as unknown|@ts-' 결과 owns 4개 파일에서 일치 0건(exit 1). actions.ts는 types.ts의 ActionsApi를 그대로 내보낸다(actions.ts:907). import는 buffer·color·commands·document·effects·types만 쓴다(모두 reads 목록 또는 소유 파일). effects.ts는 actions.ts와 effects.test.ts만 가져다 쓴다(D16). DOM 관련 grep 일치 0건. changed_files는 owns 4개와 같고, src/core에서 owns 밖 파일의 수정 시각은 모두 이 항목 작업 전(최근 store.test.ts 11:31:34)이다"
+          },
+          {
+            "criterion": "경계 B7(명령 생성 → 액션): null 반환을 ok 결과로 처리하고 만든 즉시 execute하는가",
+            "passed": true,
+            "evidence": "actions.ts:200-204 execute()가 null이면 noop 결과를 돌려준다(moveLayer·setLayerProps·setFrameDuration·setPalette·rename은 ok true+message, 마지막 레이어·프레임 삭제는 ok false). 명령을 만드는 모든 액션은 ENDS_STROKE=true라 actions.ts:900에서 진행 중 획을 먼저 cancel한 뒤 명령을 만들고 곧바로 execute한다. 확인용 테스트 '획 도중 ... outline.apply'에서 확정되지 않은 m 화소가 기록에 섞이지 않았다(['kak'], undo 뒤 ['.a.'])"
+          },
+          {
+            "criterion": "픽셀 정확성 규칙(pixel-art-domain): 색 비교 RGBA 완전 일치, 효과 적용이 실행 취소 한 단계",
+            "passed": true,
+            "evidence": "palette.add 중복 판정과 색 교체 판정은 colorApi.equals·outlineApi.replaceColor(outline.ts:156의 네 값 비교)를 쓴다. 외곽선·색 교체·선택 영역 지우기는 모두 트랜잭션 하나를 commit해 기록 1개를 남긴다(위 기준 근거와 같다)"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/core/actions.ts",
+            "line": 729,
+            "problem": "계약 변경 필요. outline.apply가 clip으로 selection을 넘기는데, outline.ts:121은 clip 밖 위치를 잘림 수에 넣지 않는다. selection은 항상 문서 안으로 잘린 사각형이라, 선택 영역이 있으면(전체 선택 포함) 캔버스 가장자리 잘림이 0으로 세어지고 warn 알림이 나오지 않는다. _workspace/qa-probes/core-actions-clip-select.probe.test.ts에서 3×3 전체 선택 상태로 모서리 화소에 외곽선을 적용하면 잘림 2곳 대신 info '외곽선 2화소를 칠했습니다'가 나온다. core-fill-outline 검증에서 이미 minor로 남긴 지적이 소비자 쪽에서 실제로 나타난 것이다",
+            "fix_hint": "설계 담당이 OutlineResult.clipped 규칙을 정한다. 한 가지 방법은 clip 경계가 캔버스 경계와 겹치는 변에서는 캔버스 밖 위치를 세도록 outline.ts 계약 주석과 구현을 바꾸는 것이다. 다른 방법은 actions.ts에서 selection이 문서 전체와 같으면 clip을 null로 넘기는 것이다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/actions.ts",
+            "line": 208,
+            "problem": "notice.show의 seq가 notice.clear 뒤에도 이어진다(WeakMap에 기억한 값+1). 계획 명세의 '이전 seq+1(없으면 1)'을 그대로 읽으면 clear 뒤 첫 알림은 1이어야 하는데, 구현은 3을 낸다(확인용 테스트에서 show·show·clear·show → seq 3). 계약 주석 types.ts:350 '알림마다 1씩 늘어'와는 맞고 동작상 문제는 없다. 다만 명세와 구현이 서로 다르게 적혀 있다",
+            "fix_hint": "구현은 그대로 두고, 설계 담당이 계획 spec 문구를 '저장소가 낸 마지막 seq+1(처음이면 1)'로 고치게 한다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/actions.ts",
+            "line": 900,
+            "problem": "ENDS_STROKE 표에 따라 액션을 처리하기 전에 진행 중인 획을 무조건 취소한다. 그래서 결과적으로 아무것도 바꾸지 않는 액션도 획을 지운다. document.new 크기 오류(ok false), 중복 palette.add, 마지막 레이어 layer.remove가 여기에 해당한다(확인용 테스트에서 tx.isActive() false). 지금 UI 흐름에서는 포인터를 누른 채 이런 액션을 보내는 경로가 거의 없어 영향은 작다",
+            "fix_hint": "검증(값 확인, 중복 확인, 마지막 레이어 확인)을 통과한 뒤 명령이나 트랜잭션을 만들기 직전에 cancelStroke를 부르도록 handle 안의 각 처리 함수로 옮긴다. 옮기지 않을 경우 summary와 주석에 이 동작을 적어 둔다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/actions.ts",
+            "line": 414,
+            "problem": "구독자가 예외를 던지면 history.execute가 문서 변경을 적용하고 기록까지 남긴 뒤 예외가 올라온다. 그러면 뒤따르는 store.set(활성 레이어·프레임 갱신)이 실행되지 않고 결과는 ok false가 된다. 확인용 테스트(_workspace/qa-probes/core-actions-throwing-subscriber.probe.test.ts)에서 layer.add 결과가 ok false인데도 레이어 2개, undoDepth 1, activeLayerId 'l1'이었다. frame.add·frame.duplicate(460-461, 468-469), frame.move(492-494), frame.remove(479-481)도 같은 순서라 같은 상태가 생긴다",
+            "fix_hint": "execute 호출을 try/finally로 감싸 finally에서 활성 레이어·프레임 store.set을 실행하고, 예외는 그 뒤에 다시 던진다. 문서 변경 직후 같은 액션 안에서 상태가 함께 바뀌도록 하는 것이 목적이다"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui-shell",
+      "wave": "W3",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/ui/shell.ts",
+        "src/ui/toolbar.ts",
+        "src/ui/statusbar.ts",
+        "src/ui/shell.css",
+        "src/ui/shell.test.ts"
+      ],
+      "summary": "shellApi·createMenubar(shell.ts), createToolbar(toolbar.ts), createStatusbar(statusbar.ts), shell.css를 구현했다. 수용 기준 9개를 테스트 31개로 검사하고, 자체 검사는 통과했다(소유 파일 타입 오류 0건).\n\n[구현]\n- mount는 UI_THEME_VARS를 root가 아닌 ownerDocument.documentElement에 지정하고, root를 비운 뒤 UI_REGION_IDS 영역 7개를 만든다. banner만 hidden이다.\n- shell.css는 계약 변수를 var()로만 쓰고 사용자 정의 변수를 하나도 두지 않는다. UI_CLASSES 11개의 모양을 모두 정의한다.\n- 화면 배치는 grid 열 120px | minmax(0,1fr) | 280px다. 캔버스 영역은 overflow hidden, 오른쪽 열은 세로 스크롤이고 body는 overflow hidden이다.\n- 전역 규칙 `[hidden]{display:none !important}`를 넣었다. display를 지정한 클래스(.pxe-row 등)가 hidden 속성을 덮지 않게 하기 위해서다.\n- `#pxe-canvas-host > canvas`는 absolute로 영역을 꽉 채운다. canvas.width가 grid 크기 계산에 끼어들지 않게 하기 위해서다.\n- 내부 클래스는 pxe-shell, pxe-menu-*, pxe-toolbar-*, pxe-status-* 접두사를 써서 다른 항목의 CSS와 겹치지 않게 했다.\n- toolOptionKeys는 수용 기준의 도구 외에 tools-paint·tools-shape-select 명세를 따랐다: eraser는 펜과 같고, line은 brushSize·symmetry, select·move는 빈 목록이다.\n- 옵션은 select·checkbox 대신 aria-pressed 버튼으로 만들었다. select에 초점이 남아 단축키가 막히는 일을 피하기 위해서다.\n- 메뉴 버튼 title에는 DEFAULT_KEYMAP에서 찾은 단축키를 붙인다(macOS면 Cmd·Option). 축소는 zoom 1, 확대는 zoom 64에서 disabled다.\n- 패널 update는 isRelevant로 관계없는 키와 live 알림을 건너뛴다. 메뉴 막대는 replaceDocument 뒤의 새 히스토리를 읽도록 store.history getter를 매번 다시 읽는다.\n- dispatch의 예외와 Promise 거부는 runAction이 notice.show error로 바꾼다.\n- shell.ts가 같은 항목 안에서 함께 쓰는 보조 함수(runAction, makeButton, setPressed, setText, isRelevant, zoomLabel)를 더 내보낸다. 계약 밖 이름이라 다른 항목은 쓰지 않는다.\n\n[테스트]\n- 순수 함수(statusSegments, toolOptionKeys, toolButtonModels, menuItemState, documentTitle, shortcutText, noticeColor, hoverInside)는 storeApi.initialState(documentApi.create(...)) 상태로 검사했다.\n- 패널 팩토리는 테스트 안의 FakeDocument를 vi.stubGlobal('document')로 넣어 Node에서 실행했다. 타입 단언은 쓰지 않았다.\n- dispatch는 받은 액션을 기록하는 가짜다. actionsApi(같은 웨이브) 대신 tool.select·toolOptions.set만 store.set으로 반영한다.\n- CSS 두 기준은 파일 검색으로 검사했다. 주석을 지운 뒤 var() 이름이 모두 계약 키인지, '--x:' 정의가 없는지, UI_CLASSES 선택자 11개가 있는지 확인한다.\n- 변이 13건(프레임 +1 제거, 테마를 body에 지정, banner 숨김 제거, 실행 취소 disabled 제거, 옵션 목록 변경, update 키 누락, CSS 클래스·변수 정의·스크롤 변경 등)을 넣어 13건 모두 테스트가 실패하는 것을 확인했다. 원본은 복구했다.\n\n[(브라우저) 기준의 코드 위치]\n- 도구 버튼: src/ui/toolbar.ts:96(data-tool), :105(tool.select dispatch), :209(aria-pressed·is-active 갱신)\n- 메뉴 막대: src/ui/shell.ts:256(data-action), :163(canUndo로 disabled), :283(disabled 반영)\n- 상태 표시줄: src/ui/statusbar.ts:16(statusSegments), :92(칸 표시)\n- 화면 배치: src/ui/shell.css:40-55(grid), :29(body overflow), :87(캔버스 영역), :107(오른쪽 열)\n- 테마 변수: src/ui/shell.ts:84(문서 루트에 setProperty)\n\n[브라우저 직접 확인]\n_workspace/tmp/ui-shell-smoke/ 임시 페이지를 Vite와 headless Chrome으로 열어 확인했다.\n- 1280×800: 가로 스크롤 없음. canvasHost 880×569가 가장 넓다(side 280×569, toolbar 120×569, 배너를 켠 상태).\n- getComputedStyle(body)의 --pxe-accent는 '#08f8f8'이다.\n- 채우기 버튼을 누르면 tool이 fill이 되고 aria-pressed가 true다. 처음에는 실행 취소가 disabled다.\n- warn 알림 글자색은 rgb(248,216,8)이다.\n- 1024×700에서도 가로 스크롤이 없다.\n- 다른 패널 자리는 같은 높이의 빈 상자로 채웠다. 실제 패널을 붙인 화면은 W5 app-main 이후 통합 검증에서 다시 확인해야 한다.",
+      "verdict": {
+        "item_id": "ui-shell",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "자체 검사 재실행(check-module.mjs, 소유 파일 5개)",
+            "passed": true,
+            "evidence": "직접 실행한 결과: '== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)', 'Tests 31 passed (31)', '== 결과: 통과'. 프로젝트 전체 `npx tsc --noEmit -p tsconfig.json`은 tsc exit=0, `npx vitest run src/`는 'Test Files 24 passed (24) / Tests 649 passed (649)'"
+          },
+          {
+            "criterion": "statusSegments는 hover (12,7)이면 좌표 칸에 '12, 7'을, hover가 null이면 '-'를 넣고, zoom 8이면 '8x', 6프레임 중 activeFrame 2면 '3/6', 선택 영역 {w:10,h:8}이면 '10×8'을 넣는다",
+            "passed": true,
+            "evidence": "src/ui/statusbar.ts:21 `hover === null ? '-' : `${hover.x}, ${hover.y}``, :24 `${state.activeFrame + 1}/${doc.frames.length}`, :25 `${selection.w}×${selection.h}`. 테스트 shell.test.ts:264-272는 commandsApi.addFrame으로 실제 6프레임 문서를 만들고 리터럴 ['펜','12, 7','8x','레이어 1','3/6','10×8','']와 hover·selection null일 때 '-'를 비교한다(구현과 같은 계산으로 만든 기대값이 아님). 계획·코드·테스트의 '×'가 모두 U+00D7임을 코드 포인트로 확인했다"
+          },
+          {
+            "criterion": "toolOptionKeys('pen')은 brushSize·pixelPerfect·symmetry, 'fill'은 fillMode, 'rect'와 'ellipse'는 brushSize·shapeFilled·symmetry, 'eyedropper'는 빈 목록이다",
+            "passed": true,
+            "evidence": "src/ui/toolbar.ts:17-27 OPTIONS_BY_TOOL, :30-32 toolOptionKeys. 테스트 shell.test.ts:392-398이 리터럴 배열로 다섯 경우를 비교한다. 수용 기준 밖의 eraser·line·select·move 값도 tools-paint(지우개는 펜과 같은 경로) 및 tools-shape-select(직선은 brushSize·대칭) 명세와 맞는다"
+          },
+          {
+            "criterion": "(브라우저) TOOL_IDS의 모든 도구에 data-tool 버튼이 있고 누르면 state.tool이 바뀌며 aria-pressed가 갱신된다",
+            "passed": true,
+            "evidence": "코드 경로: toolbar.ts:96 setAttribute(data-tool), :105 click → runAction(tool.select), :207-210 update에서 setPressed(aria-pressed·is-active). 직접 확인: _workspace/qa-probes/browser/ui-shell.cdp.mjs로 실제 actionsApi와 W3 패널 전부를 붙인 페이지를 헤드리스 Chrome에서 열고 CDP 마우스 입력으로 9개 버튼을 눌렀다. 결과(_workspace/tmp/ui-shell-qa-cdp.json): toolIds ['pen',…,'move'] 9개, 매번 tool===clicked, pressed·active가 [clicked] 하나, 활성 버튼 border rgb(8, 248, 248). 브라우저에서 직접 확인함"
+          },
+          {
+            "criterion": "(브라우저) 메뉴 막대 버튼의 data-action 값은 모두 Action type이고, 히스토리가 비어 있으면 실행 취소 버튼이 disabled다",
+            "passed": true,
+            "evidence": "코드 경로: shell.ts:129-146 MENU_GROUPS(Action 타입으로 선언되어 타입 검사가 type 문자열을 확인), :256 data-action, :162-163 `disabled: !history.canUndo()`, :280-284 매 update마다 store.history getter를 읽어 반영. 테스트 shell.test.ts:584-613(ActionType[]로 적은 기대 목록, replaceDocument 후 새 히스토리까지 확인). 직접 확인: dataActions = file.new, file.open, file.save, file.exportPng, file.exportSheet, edit.undo, edit.redo, view.toggleGrid, view.zoomOut, view.zoomIn. 처음 {undo:true(disabled), canUndo:false}, disabled 버튼을 클릭해도 log에 edit.undo 없음, layer.add 후 undo disabled=false, 실행 취소 클릭 후 다시 disabled=true. 브라우저에서 직접 확인함"
+          },
+          {
+            "criterion": "(브라우저) 상태 표시줄에 현재 도구, 커서 화소 좌표, 줌, 레이어, 프레임이 보인다",
+            "passed": true,
+            "evidence": "코드 경로: statusbar.ts:74-80 칸 7개 생성, :90-92 statusSegments 결과를 setText. 테스트 shell.test.ts:313-327. 직접 확인: 1280×800에서 칸 글자 ['펜','-','8x','레이어 1','1/1','-',''], 모든 칸 right ≤ innerWidth. 실제 dispatch(hover.set (12,7), selection.set 10×8, frame.add, view.zoomIn) 뒤 ['펜','12, 7','12x','레이어 1','2/2','10×8', 알림문]. warn 알림 색 rgb(248, 216, 8), error는 rgb(255, 90, 106). 브라우저에서 직접 확인함"
+          },
+          {
+            "criterion": "(브라우저) 1280×800 창에서 가로 스크롤 없이 모든 영역이 보이고 캔버스 영역이 가장 넓다",
+            "passed": true,
+            "evidence": "코드: shell.css:40-56 grid(120px | minmax(0,1fr) | 280px), :87-94 캔버스 영역 overflow hidden, :97-105 canvas absolute, :107-119 오른쪽 열 overflow-y auto. 직접 확인(실제 W3 패널 전부 + canvas.width 2400×1600으로 크게 지정): 1280×800에서 docScroll [1280,1280,800,800], horizontalScroll false, 영역 6개 모두 창 안, canvasHost 880×639가 면적 1위(다음 side 280×639). 배너를 켠 상태에서도 7개 영역이 창 안이고 canvasHost 880×609가 1위. 1024×700에서도 가로 스크롤 없음, canvasHost 624×509가 1위. toolbar·side·timeline·statusbar의 scrollWidth가 clientWidth와 같아 overflow hidden으로 잘려 숨은 내용도 없다. 브라우저에서 직접 확인함"
+          },
+          {
+            "criterion": "shell.css에서 var(--…)로 쓰는 이름은 모두 계약 UI_THEME_VARS의 키이고, shell.css에 '--pxe-'로 시작하는 변수 정의(이름: 값)가 없다(파일 검색으로 확인)",
+            "passed": true,
+            "evidence": "직접 파일 검색: 주석을 지운 shell.css에서 var() 이름 17종, 계약 키(types.ts:90-109에서 추출) 18개에 없는 이름 [] , 사용자 정의 변수 정의 정규식 `(^|[\\s;{])--[\\w-]+\\s*:` 일치 null. 테스트 shell.test.ts:768-776도 같은 내용을 검사하고 통과"
+          },
+          {
+            "criterion": "shell.css에 UI_CLASSES의 모든 값(pxe-panel, pxe-panel-title, pxe-row, pxe-btn, pxe-icon-btn, pxe-input, pxe-swatch, pxe-checker, pxe-warning, is-active, is-invalid)의 클래스 선택자가 있다(파일 검색으로 확인)",
+            "passed": true,
+            "evidence": "직접 파일 검색으로 11개 모두 찾음: shell.css:145 .pxe-panel, :153 .pxe-panel-title, :165 .pxe-row, :173 .pxe-btn, :174·193 .pxe-icon-btn, :211 .pxe-input, :240 .pxe-swatch, :254 .pxe-checker, :265 .pxe-warning, :285 .is-active, :295 .is-invalid. 브라우저 계산 스타일로도 확인: pxe-btn is-active border rgb(8,248,248), pxe-input is-invalid border rgb(255,90,106), pxe-checker conic-gradient 배경, pxe-warning 글자색 rgb(248,216,8). 테스트 shell.test.ts:778-795(뒤에 다른 글자가 붙은 이름을 제외하는 lookahead 사용) 통과"
+          },
+          {
+            "criterion": "(브라우저) 앱을 연 뒤 getComputedStyle(document.body).getPropertyValue('--pxe-accent').trim()이 '#08f8f8'이다",
+            "passed": true,
+            "evidence": "코드: shell.ts:81-85 applyThemeVars가 root.ownerDocument.documentElement.style.setProperty로 UI_THEME_VARS 전체를 지정(#app이 아님). 테스트 shell.test.ts:728-736은 문서 루트에 모든 값이 있고 root에는 없음을 확인. 직접 확인: 1280×800·1024×700 모두 accent '#08f8f8'. 브라우저에서 직접 확인함"
+          },
+          {
+            "criterion": "계약 준수(계약 타입 사용, 모듈 경계의 any·as 단언, owns 밖 파일 변경)",
+            "passed": true,
+            "evidence": "소유 파일 4개와 테스트에서 `as 타입`·`as unknown`·`any`를 검색해 일치 0건. shellApi: ShellApi, createMenubar·createToolbar·createStatusbar: PanelFactory로 계약 타입 그대로 내보낸다. changed_files 5개가 owns와 같다. 저장소가 git이 아니라 diff는 볼 수 없어 수정 시각으로 대조했다. 11:51~11:53에 바뀐 다른 src/ui 파일은 같은 웨이브 다른 항목의 소유 파일이고, src/main.ts·index.html·계약 파일(types.ts, 10-13 13:47)은 바뀌지 않았다"
+          },
+          {
+            "criterion": "경계 B14(저장소 → 패널)·B33(공통 스타일 이름) 양쪽 대조",
+            "passed": true,
+            "evidence": "store.ts:201-208은 히스토리 알림마다 keys에 doc·revision·dirty를 넣고, shell.ts:222 MENUBAR_KEYS(doc, revision, dirty, view)가 이 키를 받아 실행 취소 상태를 다시 계산한다(브라우저에서 실제 layer.add·undo·redo로 확인). live 알림(store.ts:270, keys {doc}, live true)은 isRelevant(shell.ts:73)가 건너뛰지만 세 패널이 보이는 값은 화소와 관계없다. 패널은 dispatch만 하고 store.set을 부르지 않는다. 다른 UI CSS(palette·timeline·dialog·preview)에 --pxe- 정의가 없음을 grep으로 확인했다"
+          },
+          {
+            "criterion": "픽셀 정확성 규칙(이 항목 해당분: 확대 보간)",
+            "passed": true,
+            "evidence": "shell.css:103 `#pxe-canvas-host > canvas { image-rendering: pixelated }`. 캔버스는 absolute로 영역을 채워 canvas.width가 배치를 바꾸지 않는다(2400×1600으로 지정해도 canvasRect가 880×639로 유지)"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/ui/shell.ts",
+            "line": 178,
+            "problem": "documentTitle을 내보내고 테스트(shell.test.ts:662-666)에서도 검사하지만, 제품 코드에서는 쓰지 않는다. createMenubar는 nameEl·dirtyEl(shell.ts:287-288)에 이름과 '*'를 따로 쓴다. 이름 표시 규칙이 두 곳에 있어 한쪽만 바뀌면 테스트는 통과하는데 화면은 달라질 수 있다",
+            "fix_hint": "createMenubar의 update에서 documentTitle(state)를 써서 표시하거나(예: docEl.title·aria-label), 쓰지 않을 거면 documentTitle과 해당 테스트를 지우고 메뉴 막대 패널 테스트(shell.test.ts:625-645)만 남긴다"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui-color-palette",
+      "wave": "W3",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/ui/color-panel.ts",
+        "/Users/robin/Downloads/pixel-editor/src/ui/palette-panel.ts",
+        "/Users/robin/Downloads/pixel-editor/src/ui/palette.css",
+        "/Users/robin/Downloads/pixel-editor/src/ui/palette-panel.test.ts"
+      ],
+      "summary": "createColorPanel(color-panel.ts)과 createPalettePanel(palette-panel.ts)을 계약 PanelFactory로 구현했다. 두 파일 모두 './palette.css'를 import하고, 공통 모양은 UI_CLASSES를 붙여 얻는다. 모듈 최상위에서는 DOM에 접근하지 않는다.\n\n[구현 내용]\n- 색 패널: 주 색과 보조 색 견본을 겹쳐 보여 준다(반투명이면 UI_CLASSES.checker를 붙이고 그 위 색 칸에 rgba로 칠한다). hex 입력칸은 Enter와 blur에 colorApi.parseHex로 읽어 color.setPrimary·setSecondary를 dispatch한다. 잘못된 값이면 aria-invalid='true', is-invalid, 오류 문구(aria-describedby)를 보이고 상태는 그대로 둔다. Esc는 원래 값으로 되돌린다. 사용자가 고치는 중인 글자는 다른 곳에서 색이 바뀌어도 덮어쓰지 않는다. 맞바꾸기 버튼은 color.swap을 보내고 title은 'X'다. 입력칸에도 data-action(color.setPrimary·setSecondary)을 붙여 자동화가 찾을 수 있게 했다.\n- 팔레트 패널: 견본은 button이고 pxe-swatch, data-index, title=hex를 단다. 왼쪽 클릭은 setPrimary를 보내고 선택 인덱스를 바꾼다. 오른쪽 클릭은 격자 전체의 contextmenu에서 preventDefault한 뒤 setSecondary를 보낸다. 선택한 견본은 is-active, aria-pressed, 견본 바깥 outline으로 표시한다. 주 색과 같은 견본은 왼쪽 위 삼각형, 보조 색과 같은 견본은 오른쪽 아래 삼각형으로 따로 표시한다. 버튼은 주 색 추가(palette.add), 삭제(palette.remove), ←·→(palette.move ±1), 불러오기(palette.import), .hex 저장·.gpl 저장(palette.export, data-format 속성 추가)이다. 할 수 없는 작업이면 버튼을 disabled로 둔다(paletteEditAction이 null). 견본은 shouldRebuildSwatches(change.keys의 'doc'과 doc.kinds의 palette·replace)가 참이거나 팔레트 배열 참조가 바뀌었을 때만 다시 만든다. 선택 인덱스는 nextSelection(length, selected, 'remove'|'moveLeft'|'moveRight'|'clamp')으로 계산한다. 추가한 뒤에는 그 색이 있는 인덱스를 고르고(중복이면 이미 있는 견본), 문서를 교체하거나 다른 팔레트를 불러오면 선택을 푼다.\n- 마우스로 누른 버튼과 견본은 blur한다. 초점이 남아 있으면 Space를 뗄 때 버튼이 다시 눌리기 때문이다.\n\n[palette.css]\n- 정하는 것: 견본 격자(20px, 8열), 겹친 주 색·보조 색 견본, 표시 삼각형, 자기 클래스 줄의 flex 배치.\n- 색: var(--pxe-…)만 쓰고, 변수 정의, 16진수·rgb 색 값, UI_CLASSES 단독 선택자가 없다(모두 테스트로 확인).\n\n[테스트]\n- 테스트 30개로 수용 기준 6개를 대조한다. 테스트 이름에 수용 기준 문장을 넣었다.\n- 순수 함수: nextSelection, paletteEditAction, swatchAction, swatchMarks, shouldRebuildSwatches, hexCommit, colorPanelNeedsUpdate, cssColor, whenDone.\n- 실행 취소: storeApi·documentApi·commandsApi.setPalette로 확인한다. 결과 팔레트를 hex 목록으로 직접 적어 두고, 실행 → 다시 만들기 판정 → 실행 취소 → 작업 전 팔레트와 같음 → 선택 인덱스 clamp 순서로 검사한다. actionsApi는 쓰지 않았다.\n- palette.css 검사는 파일을 읽어 var 이름이 UI_THEME_VARS 키인지, '--pxe-' 변수 정의가 없는지 확인한다.\n\n[(브라우저) 기준 코드 위치]\n- hex 입력 확정: src/ui/color-panel.ts:233(Enter), :242(blur), :212(오류 표시), :155(syncField).\n- 견본 클릭: src/ui/palette-panel.ts:289(왼쪽), :297(contextmenu preventDefault 뒤 보조 색), :270(pick).\n- 편집 버튼과 실행 취소 후 갱신: palette-panel.ts:235(runEdit), :223(disabled), :328(update), :228(sync), :188(build).\n\n[추가 확인(임시 하네스)]\n- 방법: _workspace/tmp/ui-color-palette/ 하네스에 actions.ts 대신 작은 디스패처를 두고, headless Chrome(--dump-dom)에서 합성 이벤트로 실제 DOM 동작을 확인했다.\n- 결과: '#08F8F8'+Enter → primary #08f8f8. 'zz' → aria-invalid 'true'이고 primary가 그대로였다. 왼쪽 클릭 → primary, 오른쪽 클릭 → secondary로 바뀌고 contextmenu는 defaultPrevented였다. 삭제·←·→·추가 뒤 실행 취소하면 팔레트가 작업 전과 같았다. palette.set 뒤 견본 수가 팔레트 길이와 같았다. 불러오기(Promise)와 빈 팔레트도 처리됐다.\n- 화면: 스크린샷 shot2.png에서 선택 테두리와 주 색·보조 색 삼각형이 서로 구분되는 것을 봤다.\n- 정리: 확인 뒤 Vite(5199)를 종료했고 Chrome 프로필 폴더를 지웠다.\n\n[참고]\n- 계약 변경 요청은 없다.\n- shell.css는 읽지 않았다. 고른 견본 표시는 공통 is-active 모양이 색 칸에 가려질 수 있어 aria-pressed='true' 견본에 var(--pxe-accent) outline을 함께 둔다.",
+      "verdict": {
+        "item_id": "ui-color-palette",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "nextSelection은 길이 5에서 4번을 지우면 3, 0번을 왼쪽으로 옮기면 0을 그대로, 길이 0이면 -1을 돌려준다",
+            "passed": true,
+            "evidence": "직접 실행한 check-module.mjs 출력: '타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건', 'Tests 30 passed (30)', '결과: 통과'. 이 기준은 palette-panel.test.ts:58 테스트가 검사한다. 기대값을 직접 적어 두었다(toBe(3), toBe(0), 네 가지 op 모두 길이 0에서 toBe(-1)). 구현 위치는 palette-panel.ts:42-50이고, remove는 Math.min(sel, length-2)=3, moveLeft는 Math.max(sel-1,0)=0, length<=0이면 -1을 돌려준다"
+          },
+          {
+            "criterion": "(브라우저) 주 색 hex 입력칸에 '#08F8F8'을 넣고 Enter를 누르면 primary가 #08f8f8이 되고, 'zz'를 넣으면 aria-invalid가 'true'이고 primary가 바뀌지 않는다",
+            "passed": true,
+            "evidence": "코드 경로는 color-panel.ts:233 Enter → commit:207 → hexCommit:209(colorApi.parseHex) → dispatch:219 순서다. 잘못된 값이면 :212 showError로 가고, :139에서 aria-invalid='true'를 단다. 단위 테스트는 palette-panel.test.ts:92, :100이다. QA 하네스(_workspace/qa-probes/browser/ui-color-palette.cdp.mjs)는 실제 storeApi와 actionsApi를 쓰고, CDP로 실제 키 입력(insertText+Enter)을 보냈다. 결과는 enter {primary:'#08f8f8', input:'#08f8f8'}, zz {primary:'#08f8f8', invalid:'true', cls:'... is-invalid'}였다. blur로 확정하면 secondary가 '#f8d808'이 되고, 'nothex'를 넣고 blur하면 invalid 'true'가 되며 색은 그대로였다. 앱 조립 전 QA 하네스로 확인했고, 조립된 앱 확인은 대기 중이다"
+          },
+          {
+            "criterion": "(브라우저) 견본 왼쪽 클릭은 primary, 오른쪽 클릭은 secondary를 그 색으로 바꾸고 브라우저 메뉴가 뜨지 않는다",
+            "passed": true,
+            "evidence": "코드 경로는 palette-panel.ts:289 click → pick(index,'primary'):270 → swatchAction:63 → dispatch:276, 그리고 :297 contextmenu → :299 preventDefault → pick(index,'secondary')다. 단위 테스트는 palette-panel.test.ts:131이다. CDP로 실제 마우스를 눌렀을 때 left2 {primary:'#f8f8f8', selected:2}, right1 {secondary:'#08f8f8', ctx:[{target:'pxe-swatch pxe-palette-swatch', prevented:true}]}가 나왔다. 견본 사이 틈에서 contextmenu를 일으켜도 defaultPrevented가 true였다(합성 이벤트 rightClickGridGap:true). 조립된 앱 확인은 대기 중이다"
+          },
+          {
+            "criterion": "(브라우저) 추가·삭제·←·→ 버튼이 팔레트를 바꾸고 실행 취소로 되돌릴 수 있다",
+            "passed": true,
+            "evidence": "코드 경로는 palette-panel.ts:305 버튼 click → runEdit:235 → paletteEditAction:53 → dispatch:243이다. 실행 취소 알림은 update:328 → shouldRebuildSwatches:70('palette' kind) → sync:228 → build:188로 처리된다. 실제 actionsApi로 마우스 클릭과 edit.undo를 실행한 결과는 다음과 같다. add 뒤 ['#080808','#08f8f8','#f8f8f8','#c808f8'] 견본 4개, undo 뒤 3색 견본 3개. remove(1번) 뒤 ['#080808','#f8f8f8'], undo 뒤 3색. ←(2번) 뒤 ['#080808','#f8f8f8','#08f8f8'], undo 뒤 3색. →(0번) 뒤 ['#08f8f8','#080808','#f8f8f8'], undo 뒤 3색. 0번에서 ← 버튼은 disabled였다. 이미 있는 색을 추가하면 팔레트는 그대로이고 그 견본이 선택됐다. 단위 테스트는 palette-panel.test.ts:177, :213이다. 조립된 앱 확인은 대기 중이다"
+          },
+          {
+            "criterion": "(브라우저) palette.set 뒤 견본 수가 팔레트 길이와 같다",
+            "passed": true,
+            "evidence": "코드 경로는 update:328 → shouldRebuildSwatches:330 → sync:228(built !== palette, 또는 길이가 다르면 build) → build:188(palette.map으로 button 생성)이다. 실제 actionsApi palette.set 결과는 set5 {palette:5, swatches:5}, set1 {1,1}, set0 {0,0, 빈 팔레트 안내 표시}였다. undo로 1과 5로 돌아갔을 때도 견본 수가 팔레트 길이와 같았다. palette.update(같은 길이, 다른 색) 뒤 첫 견본 title이 '#c808f8'로 바뀌었다. 비동기 palette.import 뒤에는 견본 2개에 선택 -1, replaceDocument 뒤에는 견본 4개에 선택 -1이었다. 조립된 앱 확인은 대기 중이다"
+          },
+          {
+            "criterion": "palette.css에서 var(--…)로 쓰는 이름은 모두 계약 UI_THEME_VARS의 키이고, palette.css에 '--pxe-'로 시작하는 변수 정의(이름: 값)가 없다(파일 검색으로 확인)",
+            "passed": true,
+            "evidence": "직접 grep한 결과 사용한 이름은 --pxe-accent, --pxe-bg, --pxe-danger, --pxe-gap, --pxe-mono, --pxe-muted, --pxe-panel, --pxe-text 8개였고, 모두 types.ts:90-109의 UI_THEME_VARS 키다. 변수 정의 패턴('--x:')은 grep 결과가 없었다(exit=1). 16진수·rgb·hsl 색 리터럴도 없었다(exit=1). 이 기준은 palette-panel.test.ts:314 테스트가 파일을 읽어 검사한다"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/ui/palette-panel.ts",
+            "line": 297,
+            "problem": "오른쪽 클릭 처리기는 견본 버튼의 초점을 풀지 않는다. 왼쪽 클릭(:294)과 편집 버튼(:309)은 blur한다. CDP로 실제 오른쪽 클릭을 하면 document.activeElement가 0번 견본(BUTTON#0)으로 남았다. 이 상태에서 Space를 눌렀다 떼면 버튼 click이 일어나 primary가 '#08f8f8'에서 '#080808'로 바뀌었다. ui-input 명세대로 window 캡처 단계에서 Space keydown을 preventDefault하면 이 현상이 생기지 않는 것을 확인했다(guarded: primary 그대로). 그래서 조립된 앱에서는 막히지만, ui-input에만 기대는 상태다",
+            "fix_hint": "contextmenu 처리기에서 pick(hit.index, 'secondary') 뒤에 hit.button.blur()를 호출해 왼쪽 클릭과 같게 맞춘다. 키보드 메뉴 키로 연 경우(e.button !== 2)에는 초점을 남기고 싶으면 그때만 blur를 건너뛴다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/ui/palette-panel.test.ts",
+            "line": 250,
+            "problem": "'palette.set 뒤 견본 수가 팔레트 길이와 같다' 테스트는 swatchMarks(palette, …)의 길이를 비교한다. swatchMarks는 palette.map이라 이 단언은 항상 통과하고, 견본 DOM 수(build)는 검사하지 않는다. :213-233의 편집과 실행 취소 테스트도 commandsApi.setPalette와 history만 실행하므로 패널의 runEdit 경로와 palette.add·remove·move 결과는 검사하지 않는다. 이번 판정은 브라우저 하네스 결과를 근거로 통과시켰다",
+            "fix_hint": "단위 테스트에서 이 기준을 다룬다고 하지 말고 테스트 이름을 '다시 만들기 판정'으로 좁힌다. 견본 수와 팔레트 길이의 일치는 통합 단계 브라우저 확인(querySelectorAll('.pxe-palette-grid [data-index]').length === doc.palette.length)에 맡긴다고 주석으로 남긴다"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui-layers-timeline",
+      "wave": "W3",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/ui/layers-panel.ts",
+        "src/ui/timeline-panel.ts",
+        "src/ui/timeline.css",
+        "src/ui/timeline-panel.test.ts"
+      ],
+      "summary": "createLayersPanel(src/ui/layers-panel.ts)과 createTimelinePanel(src/ui/timeline-panel.ts)을 구현했다. 두 파일 모두 './timeline.css'를 import한다. timeline.css는 레이어 행과 프레임 칸의 배치만 정하고, 색은 계약 UI_THEME_VARS 키의 var(--pxe-…)로만 지정한다. 변수 정의, hex·rgb 색 값은 넣지 않았다. 공통 모양은 UI_CLASSES(panel, panelTitle, row, button, iconButton, input, active, invalid)를 붙여서 얻는다. 자동화용 속성은 UI_DATA_ATTRS를 쓴다(layerId, frame은 0부터 센 값, action).\n\n동작:\n- 패널은 dispatch만 한다. update에서 layersPanelShouldUpdate·timelineShouldUpdate로 관계없는 알림(live 화소, hover 등)을 건너뛴다.\n- 행과 칸은 새로 만들지 않고 제자리에서 고친다. 행을 새로 만들면 첫 클릭으로 행이 교체되어 더블클릭(이름 바꾸기)이 끊기기 때문이다.\n- 이름 입력칸은 Enter로 확정, Esc로 취소, blur로 확정한다. 한글 조합 중 Enter(isComposing 또는 keyCode 229)는 무시한다.\n- 시간 입력칸은 Enter·blur에 frame.setDuration을 보낸다. 잘못된 값이면 Enter에서는 is-invalid와 aria-invalid를 붙이고, blur에서는 상태 값으로 되돌린다.\n- 불투명도 슬라이더는 input에서 숫자 표시만 바꾸고 change에서 한 번만 기록한다.\n- 끝에서는 버튼을 disabled로 둔다(위로·아래로·←·→, 레이어·프레임이 하나뿐일 때 삭제).\n- 마우스로 누른 버튼은 포커스를 놓는다. 이어서 누른 Space가 그 버튼을 다시 누르지 않게 하기 위해서다.\n- 툴팁의 단축키 안내는 DEFAULT_KEYMAP에서 읽는다.\n\n테스트(src/ui/timeline-panel.test.ts, 28개): 수용 기준 7개를 각각 describe 이름으로 그대로 적었다.\n- 순수 함수: layerRowsTopDown, parseDurationInput(기준 값 5개와 경계값), layerMoveAction·layerButtonStates, renameAction·editKeyIntent, frameCells·frameSelectAction·durationCommit·frameMoveAction, TIMELINE_ACTIONS·playButtonLabel·onionCountAction, 알림 선별 함수.\n- 패널이 만든 액션을 앞 웨이브의 commandsApi로 실행해 storeApi 위에서 목록이 바뀌는지, 실행 취소하면 돌아오는지 확인했다. 같은 웨이브의 actionsApi는 쓰지 않았다.\n- CSS 기준: 파일을 읽어 var 이름이 모두 계약 키인지, '--pxe-' 정의가 없는지, 색 값을 직접 쓰지 않았는지, 두 TS 파일이 CSS를 import하는지 검사한다.\n\n(브라우저) 기준의 코드 위치:\n- 레이어 추가·삭제·위로·아래로: src/ui/layers-panel.ts:372-381, 목록 갱신은 :310\n- 이름 Enter·Esc: src/ui/layers-panel.ts:245(startEditing), :230(endEditing), :256(키 판정), :264(blur 확정)\n- 프레임 칸 수와 클릭: src/ui/timeline-panel.ts:273-285, :227\n- 시간 입력: src/ui/timeline-panel.ts:332-351\n- 어니언 체크박스와 재생 버튼: src/ui/timeline-panel.ts:353, :366, 상태 반영은 :310과 :315\n\n브라우저 확인: 실제 Chrome(헤드리스)에서 Vite 개발 서버로 두 패널을 띄웠다. 같은 웨이브의 actionsApi와 storeApi에 연결하고 실제 DOM 이벤트로 41개 항목을 확인했으며 모두 통과했다. 확인한 내용은 추가·삭제·위로·아래로와 실행 취소, 이름 Enter·Esc·blur, 조합 중 Enter, 보이기, 불투명도, 칸 수와 클릭, 시간 250·abc·5, ←·→, 어니언 켜기·끄기와 장 수, 재생·정지, CSS 강조색 적용, hover 알림에서 다시 그리지 않음이다. 스크립트는 _workspace/tmp/ui-layers-timeline/smoke.ts에 있다. 화면 캡처 smoke.png에서도 배치에 문제가 없었다.\n\n참고: 자체 검사에서 다른 파일 오류 1건은 src/core/actions.test.ts:211(같은 웨이브 core-actions 항목)이다. 내 파일과 관계가 없어 고치지 않았다.",
+      "verdict": {
+        "item_id": "ui-layers-timeline",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "layerRowsTopDown은 doc.layers의 역순(맨 위 레이어 먼저)이다",
+            "passed": true,
+            "evidence": "구현은 src/ui/layers-panel.ts:13-15 `return doc.layers.slice().reverse();`이다. 테스트 src/ui/timeline-panel.test.ts:114-129는 구현과 별개로 적은 기대값 ['l3','l2','l1']·['장식','외곽선','몸']을 비교하고, 원본 배열이 ['l1','l2','l3'] 그대로인지도 확인한다. 직접 다시 실행한 `npx vitest run src/ui/timeline-panel.test.ts` 결과는 `Tests 28 passed (28)`이다."
+          },
+          {
+            "criterion": "parseDurationInput('120')=120, ('5')=10, ('99999')=65535, ('abc')=null, ('')=null이다",
+            "passed": true,
+            "evidence": "구현은 src/ui/timeline-panel.ts:26-32에 있다. 정규식으로 10진수만 받고 반올림한 뒤 FRAME_DURATION_MIN 10~MAX 65535(src/core/types.ts:122-123)로 자른다. 테스트 timeline-panel.test.ts:132-138은 기준 값 5개를 리터럴로 비교하고, :140-154는 경계값 9·10·65535·65536과 '0x10'·'1e3'·'   '을 확인한다. 테스트 28개가 모두 통과했다."
+          },
+          {
+            "criterion": "(브라우저) 레이어 추가·삭제·위로·아래로가 목록을 바꾸고 실행 취소할 수 있다",
+            "passed": true,
+            "evidence": "코드 경로: 버튼 처리는 layers-panel.ts:372-381, '위로'·'아래로'의 toIndex(인덱스 ±1, 끝에서 null)는 :36-42, disabled 처리는 :357-360, 행 갱신은 :310-349다. 소비자인 core/actions.ts:408-431(addLayer는 활성 레이어 +1 위치, moveLayer의 toIndex는 옮긴 뒤 인덱스)과 commands.ts:177-197을 대조해 같은 뜻으로 쓰는 것을 확인했다. QA 브라우저 확인: 실제 Chrome 헤드리스에서 CDP trusted 마우스 입력으로 실행했다(_workspace/qa-probes/browser/ui-layers-timeline.cdp.mjs, 결과는 ui-layers-timeline.result.txt `RESULT ALL PASS`). L2 추가 후 행이 l2,l1이 되고, L7b 위로 후 l1,l2가 되고, L7d edit.undo 후 l2,l1로 돌아온다. L8과 L8b는 아래로와 실행 취소, L9와 L9b는 삭제 후 행 1개가 되고 삭제 버튼이 disabled이며 실행 취소하면 행 2개로 돌아온다. 패널 단독으로 확인했으므로 앱 조립 후 통합 확인은 남아 있다."
+          },
+          {
+            "criterion": "(브라우저) 이름 입력칸에서 Enter는 이름을 바꾸고 Esc는 원래 이름을 유지한다",
+            "passed": true,
+            "evidence": "코드 경로: 더블클릭은 layers-panel.ts:294-297에서 startEditing(:245-273)을 부르고, 키 처리 :255-262는 editKeyIntent(:82-87)를 거쳐 endEditing(:230-243)으로 간다. commit일 때만 renameAction(:45-49)이 실행된다. QA 브라우저 확인(실제 더블클릭과 키 입력): L3 비활성 행 이름을 더블클릭하면 그 행이 선택되고 입력칸에 포커스가 간다. L4 '몸통'을 입력하고 Enter를 누르면 이름이 바뀌고 기록이 1단계 쌓이며, L4b Enter가 window로 번지지 않는다. L4c 실행 취소하면 '레이어 1'로 돌아온다. L5 Esc를 누르면 이름이 그대로이고 undoDepth도 바뀌지 않는다. L6 입력 중 다른 버튼을 누르면 blur로 확정된다. 결과 파일 _workspace/qa-probes/browser/ui-layers-timeline.result.txt에 있다."
+          },
+          {
+            "criterion": "(브라우저) 프레임 칸 수가 frames 길이와 같고, 칸을 누르면 activeFrame이 바뀌며, 시간 입력이 frame.setDuration으로 반영된다",
+            "passed": true,
+            "evidence": "코드 경로: 칸 수 맞추기는 timeline-panel.ts:274-283, 칸 클릭은 :227-230(frameSelectAction), 시간 확정은 :249-271과 :336-351(Enter·blur 시 frame.setDuration)이다. 소비자 actions.ts:515-520과 commands.ts:323-341을 대조했다. QA 브라우저 확인: T2 추가와 복제 후 칸 3개와 frames 3개가 같고, T2b data-frame은 0부터, 화면 번호는 1부터다. T3 칸 0을 실제로 클릭하면 activeFrame이 0이 된다. T4 250을 입력하고 Enter를 누르면 frames[0]이 250이 되고 칸에 250ms가 표시되며, T4c 실행 취소하면 100으로 돌아온다. T5 'abc'와 Enter는 is-invalid를 표시한다. T6 300을 입력하던 중 칸 1을 누르면 입력하던 프레임 0에 300이 반영된다. T6b 5와 Enter는 10으로 잘린다. T10 프레임 32개에서도 칸이 32개다."
+          },
+          {
+            "criterion": "(브라우저) 어니언 스킨 체크박스가 state.onion.enabled를, 재생 버튼이 state.preview.playing을 바꾼다",
+            "passed": true,
+            "evidence": "코드 경로: timeline-panel.ts:353-357은 onion.toggle을, :366은 preview.togglePlay를 보내고, 상태 반영은 :310과 :314-317이다. 소비자 actions.ts:867-874는 onion.enabled와 preview.playing을 뒤집는다. QA 브라우저 확인: T7·T7b 체크박스를 실제로 클릭하면 onion.enabled가 true에서 false로 바뀌고 checked도 따라간다. T8 재생 버튼을 누르면 playing이 true가 되고 문구가 '정지'로 바뀐다. T8b 버튼을 누른 뒤 Space를 눌러도 버튼이 다시 눌리지 않는다. T8c 다시 누르면 false와 '재생'으로 돌아온다."
+          },
+          {
+            "criterion": "timeline.css에서 var(--…)로 쓰는 이름은 모두 계약 UI_THEME_VARS의 키이고, timeline.css에 '--pxe-'로 시작하는 변수 정의(이름: 값)가 없다(파일 검색으로 확인)",
+            "passed": true,
+            "evidence": "직접 grep으로 확인했다. 사용한 var 이름은 --pxe-accent, -border, -gap, -mono, -muted, -panel-2, -radius, -text, -warn 9개이고 모두 src/ui/types.ts:90-109의 키다. `grep -nE \"^\\s*--[a-zA-Z0-9-]+\\s*:\"` 결과는 0줄이고 #hex·rgb()·hsl()도 0줄이다. 테스트 timeline-panel.test.ts:390-416이 같은 검사를 하고 통과한다. 두 TS 파일의 import는 layers-panel.ts:4와 timeline-panel.ts:3이다."
+          },
+          {
+            "criterion": "자체 검사 재실행, 계약 준수(any·as 단언, 내보내기 이름, owns 밖 변경)",
+            "passed": true,
+            "evidence": "`node .claude/skills/editor-build/scripts/check-module.mjs <owns 4개>`를 실행했다. 결과는 `소유 파일 오류 0건`, `Tests 28 passed (28)`, `결과: 통과`다. 전체 `npx tsc --noEmit -p tsconfig.json`도 exit 0이다. 내보내기는 layers-panel.ts:179 `export const createLayersPanel: PanelFactory`와 timeline-panel.ts:150 `export const createTimelinePanel: PanelFactory`로 계약 src/ui/types.ts:10-11과 같다. any, `as` 단언, @ts- 주석은 grep 결과 0건이다(timeline-panel.ts:110의 `as const satisfies`는 단언이 아니다). git 저장소가 아니라 diff로는 확인할 수 없고, changed_files가 owns 4개와 같다."
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/ui/layers-panel.ts",
+            "line": 363,
+            "problem": "불투명도 슬라이더(range)와 timeline-panel.ts:136의 어니언 장 수 select는 마우스로 조작한 뒤에도 포커스를 유지한다. ui-input 계약의 isTextInputTarget(src/ui/types.ts:273)은 range와 SELECT를 입력 요소로 보므로, 포커스가 다른 곳으로 옮겨질 때까지 B·E·,·.·Enter 같은 단축키가 모두 무시된다. 특히 → 키(계약 DEFAULT_KEYMAP의 다음 프레임)를 누르면 프레임은 넘어가지 않고 활성 레이어 불투명도가 1%씩 바뀌며 실행 취소 기록이 쌓인다. 실측 결과는 _workspace/qa-probes/browser/ui-layers-timeline.range.result.txt에 있다. 슬라이더를 클릭하면 opacity=0.5, undoDepth=1이고, ArrowRight를 2번 누르면 opacity=0.52, undoDepth=3이 된다.",
+            "fix_hint": "버튼에 releaseFocusAfterMouse를 적용한 방식을 이 두 요소에도 쓴다. 슬라이더는 pointerup이나 마우스로 일어난 change 뒤에 opacity.blur()를 부르고, select는 change 처리 뒤 before·after.blur()를 부른다. 키보드로 조작하는 경우(포인터 입력이 없었던 change)는 포커스를 그대로 둔다."
+          },
+          {
+            "severity": "minor",
+            "file": "src/ui/layers-panel.ts",
+            "line": 286,
+            "problem": "보이기 체크박스(:280-290)와 어니언 체크박스(timeline-panel.ts:182-187)는 마우스로 누른 뒤에도 포커스가 남는다. 이어서 Space를 누르면 체크가 다시 토글되어 레이어가 다시 보이고 기록도 1단계 더 쌓인다(ui-layers-timeline.space.result.txt의 'preventDefault 없음' 행). 같은 문제를 버튼에서는 패널이 막았지만, 체크박스는 ui-input의 canvas-input이 Space keydown을 캡처 단계에서 preventDefault해야 막힌다. 그 계약을 흉내 내면 토글되지 않는 것은 확인했다. 따라서 지금은 결함이 아니지만, 패널 바깥 구현에 기대고 있다.",
+            "fix_hint": "체크박스에도 click 이벤트에서 e.detail > 0이면 blur()를 부르는 처리를 붙인다. releaseFocusAfterMouse를 HTMLElement용으로 넓히면 된다. 그러지 않을 경우 통합 검증에서 canvas-input의 Space preventDefault가 체크박스 대상에서도 동작하는지 확인한다."
+          },
+          {
+            "severity": "minor",
+            "file": "src/ui/layers-panel.ts",
+            "line": 186,
+            "problem": "목록에 role=listbox, 행에 role=option을 주었는데 행 안에 보이기 체크박스라는 대화형 요소가 들어 있다. ARIA에서는 option의 자식을 표시 전용으로 다루므로 스크린리더에서 체크박스를 조작할 수 없다. 행에는 tabindex도 키보드 처리도 없어 키보드로 레이어를 선택할 수 없다.",
+            "fix_hint": "role을 list/listitem(또는 grid/row)으로 바꾸고 체크박스를 독립된 컨트롤로 둔다. 행 선택에는 버튼 요소나 tabindex=0과 Enter/Space 처리를 추가한다."
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui-dialogs",
+      "wave": "W3",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/ui/dialog.ts",
+        "src/ui/new-document-dialog.ts",
+        "src/ui/export-dialog.ts",
+        "src/ui/dialog.css",
+        "src/ui/dialogs.test.ts"
+      ],
+      "summary": "계약을 바꾸지 않고 dialogsApi를 구현했다. 수용 기준 8개를 테스트 36개로 검사하며, 테스트 이름에 기준 문장을 넣었다.\n\n구조\n- 진행 상태는 DOM 없는 createDialogStack에 둔다(열림, 확인, 취소, 한 번만 닫힘, 중첩). Esc와 Enter 판정은 순수 함수 dialogKeyCommand가 맡는다. DOM 코드는 클릭과 키 이벤트를 넘기기만 한다.\n- 본문 모듈은 dialog.ts의 DialogKit·DialogBody를 type import만 하므로 실행 시 순환 import가 없다.\n- 키는 문서 캡처 단계에서 받는다. 처리한 키는 preventDefault와 stopPropagation을 걸어 window 단축키 처리기로 넘어가지 않는다. 대화상자 안의 다른 keydown도 전파를 막는다. keyup은 막지 않는다(Space·Alt 뗌을 편집기가 받아야 해서).\n- Enter는 초점이 BUTTON·SELECT·SUMMARY에 있으면 그 요소의 기본 동작에 맡기고, 한글 조합 중(isComposing)이면 무시한다. 입력이 잘못된 상태에서 Enter를 누르면 처리한 키로 보지만 닫지 않는다.\n- Tab은 대화상자 안에서만 돈다. 닫으면 연 버튼으로 초점을 돌려준다. 배경 막을 눌러도 닫히지 않는다.\n\n계약을 바꾸지 않고 정한 값\n- 반투명 경고 조건은 visible이고 0 < opacity < 1인 레이어다. opacity 0 레이어는 compositeApi가 합성에서 빼므로 반투명 화소를 만들지 않는다. spec 문장은 opacity < 1이다.\n- 시트 간격 상한은 256이다. 큰 값이 들어가면 PNG 버퍼가 커져 탭이 멈추는 것을 막는다.\n- 새 문서 결과는 이름이 비면 name을 넣지 않아 documentApi 기본 이름을 쓴다. initial.palette는 그대로 넘긴다.\n- 엔진 설정 표는 시트 대화상자에서 펼친 채, PNG 대화상자에서 접힌 채로 연다.\n- data-field=\"size\" 요소에는 'W × H'만 넣는다.\n\n(브라우저) 기준과 테스트 범위\n화면 없이 검사할 수 있는 부분(진행 상태, 키 판정, 폼 결과, 경고 함수, 표 상수)은 테스트로 검사했다. 화면 연결 위치는 다음과 같다.\n- confirm: src/ui/dialog.ts:285-286(role·aria-modal), :319(취소 클릭), :323(확인 클릭), :308(요소 제거), :363(null을 false로 바꿈), :409(isOpen), :273(키 처리 연결)\n- 새 문서: src/ui/new-document-dialog.ts:100(프리셋 적용), src/ui/dialog.ts:298(확인 버튼 disabled)\n- 반투명 경고: src/ui/export-dialog.ts:199, :262, :303\n- 엔진 설정 표: src/ui/export-dialog.ts:214, :289, :361\n\n헤드리스 Chrome 확인\n_workspace/tmp/ui-dialogs-smoke/index.html을 Vite 5391 포트에 띄워 확인했고, 끝난 뒤 서버를 껐다. 결과:\n- confirm: 확인은 true, 취소와 Esc는 false. 닫힌 뒤 [role=dialog] 0개, isOpen false.\n- 'b'·Esc 키가 window에 도달하지 않음. 열릴 때 초점은 너비 입력칸(확인 대화상자는 확인 버튼).\n- 24 프리셋 후 확인하면 {width:24,height:24}. 너비 0이면 확인 버튼 disabled, Enter로도 닫히지 않음.\n- 시트 결과 크기: 384 × 64, 격자 4열·간격 1이면 131 × 65. 반투명 경고와 표의 네 문구가 보임.\n- 중첩 대화상자에서 Esc는 위 대화상자만 닫음.\n화면 캡처는 같은 폴더의 sheet.png·new.png·confirm.png에 있다.\n\n참고\n자체 검사의 다른 파일 오류 1건은 같은 웨이브 core-actions 항목의 src/core/actions.test.ts에 있다. 이 항목 파일이 원인이 아니다.",
+      "verdict": {
+        "item_id": "ui-dialogs",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "자체 검사 재실행(타입 검사·소유 테스트)",
+            "passed": true,
+            "evidence": "직접 실행한 `node .claude/skills/editor-build/scripts/check-module.mjs <owns 5개>` 출력: '== 타입 검사: 소유 파일 오류 0건', 'Test Files 1 passed (1) / Tests 36 passed (36)', '== 결과: 통과', exit=0. 다른 파일 오류 18건은 src/ui/shell.test.ts(다른 항목)였고, 직후 전체 `npx tsc --noEmit -p tsconfig.json`는 exit=0, 출력 0줄이었다."
+          },
+          {
+            "criterion": "validateDocSize(32,40)은 null이고, (0,10)·(513,10)·(10.5,10)·(NaN,10)은 오류 문자열이다",
+            "passed": true,
+            "evidence": "src/ui/dialogs.test.ts:70 같은 이름의 테스트가 32,40은 toBeNull, 나머지 4쌍은 typeof 'string'이고 빈 문자열이 아님을 확인한다(통과). :93-95는 문구까지 리터럴로 비교한다. 구현은 src/ui/new-document-dialog.ts:11-24(isFinite→isInteger→DOC_SIZE_MIN~MAX 순서)."
+          },
+          {
+            "criterion": "sheetSizeText(32×32·6프레임 문서, horizontal, scale 2, padding 0)는 '384 × 64'다",
+            "passed": true,
+            "evidence": "dialogs.test.ts:100 기대값은 리터럴 '384 × 64'이고 구현 계산을 재사용하지 않는다(통과). :115는 exportApi.sheet로 실제 PNG를 디코딩해 [384,64]와 같은지 대조한다. 구현은 export-dialog.ts:71-74로 exportApi.sheetLayout을 쓴다. 헤드리스 Chrome 확인 페이지(_workspace/qa-probes/browser/ui-dialogs.probe.ts)에서도 시트 대화상자 [data-field=size]='384 × 64'가 나왔다(PASS)."
+          },
+          {
+            "criterion": "(브라우저) confirm은 확인 버튼에 true, 취소 버튼과 Esc에 false로 끝나고 대화상자 요소가 제거된다. 열려 있는 동안 isOpen()은 true, 닫힌 뒤 false다",
+            "passed": true,
+            "evidence": "코드 경로: dialog.ts:285-286 role·aria-modal, :322-324 확인 클릭→accept, :319 취소 클릭→dismiss, :256-268 문서 캡처 keydown→handleKey(Esc→dismiss), :114-121 finish가 세션을 빼고 close(:308 layer.remove) 뒤 resolve, :363 null→false, :409 isOpen. Node 테스트 dialogs.test.ts:130·146·158(DialogStack)은 통과했다. 직접 만든 헤드리스 Chrome 확인 페이지 결과(52항목 중 실패 0): 'confirm 확인 → true', '확인 뒤 요소 제거·isOpen false [0,false]', 'confirm 취소 버튼 → false', 'confirm Esc → false', 'Esc 뒤 요소 제거·isOpen false', 'confirm 열림: isOpen true', 대화상자 안 b·Escape가 window keydown에 닿지 않음. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 새 문서 대화상자에서 24 프리셋을 누르고 확인하면 {width:24,height:24}를 돌려주고, 너비가 0이면 확인 버튼이 disabled다",
+            "passed": true,
+            "evidence": "코드 경로: new-document-dialog.ts:99-104 프리셋 클릭→applySizePreset→sync→changed, dialog.ts:297-299 refresh가 okButton.disabled = result()===null, new-document-dialog.ts:56-65 결과 계산. Node 테스트 dialogs.test.ts:246·254 통과. 헤드리스 Chrome 확인: '24 프리셋 + 확인 → {\"width\":24,\"height\":24}', '너비 0 → 확인 버튼 disabled true', '너비 0에서 Enter로 닫히지 않음', 오류 문구 '너비는 1~512 사이여야 합니다.'와 aria-invalid='true'. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 보이는 레이어 불투명도가 0.5면 내보내기 대화상자에 반투명 경고가 보인다",
+            "passed": true,
+            "evidence": "코드 경로: export-dialog.ts:20-27 translucentLayers(visible && 0<opacity<1), :199-211 UI_CLASSES.warning 상자, :262-263(PNG)·:303-304(시트)에서 본문 맨 앞에 붙인다. opacity 0 제외는 composite.ts:47 `if (!layer.visible || !(layer.opacity > 0)) continue;`와 같은 뜻이라 근거가 있다. Node 테스트 dialogs.test.ts:292 통과. 헤드리스 Chrome 확인: PNG·시트 두 대화상자 모두 경고 상자가 화면에 보이고(getBoundingClientRect>0) 문구와 class 'pxe-warning'이 있다. 불투명도 1 문서는 경고가 없다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 엔진 설정 표에 'Point (no filter)', 'Nearest', 'pixelArt: true', 'nearest' 문구가 있다",
+            "passed": true,
+            "evidence": "export-dialog.ts:35-58 ENGINE_IMPORT_SETTINGS가 export-formats.md 7절 표와 글자 단위로 같다(awk로 원문 대조). :214-241에서 details/table로 그리고, :289(PNG, 접힘)·:361(시트, 펼침)에서 붙인다. Node 테스트 dialogs.test.ts:308·315 통과. 헤드리스 Chrome 확인: 두 대화상자의 [data-field=engine-settings] textContent에 4문구가 모두 있고 표가 보인다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "dialog.ts·new-document-dialog.ts·export-dialog.ts의 코드(주석 제외)에 브라우저 전역 alert()·confirm()·prompt() 호출이 없다(window. 접두 유무와 관계없이)",
+            "passed": true,
+            "evidence": "직접 grep `\\b(alert|confirm|prompt)\\s*\\(`와 `(window|globalThis|self)(.|[)(alert|confirm|prompt)`를 세 파일에 실행했고, 주석을 포함한 원문에서도 일치 0건이었다. dialogs.test.ts:392 통과(검사식이 실제 호출을 잡는지도 :403-405에서 확인). 헤드리스 Chrome에서 window.alert·confirm·prompt를 기록 함수로 바꾸고 전체 흐름을 실행한 결과 호출 0회였다."
+          },
+          {
+            "criterion": "dialog.css에서 var(--…)로 쓰는 이름은 모두 계약 UI_THEME_VARS의 키이고, dialog.css에 '--pxe-'로 시작하는 변수 정의(이름: 값)가 없다(파일 검색으로 확인)",
+            "passed": true,
+            "evidence": "grep -oE 'var\\(--[a-z0-9-]+' 결과: --pxe-bg, border, danger, font, font-size, gap, mono, muted, panel, radius, text. 모두 src/ui/types.ts:90-109의 키다. 나머지 1건 'var(--pxe-'는 dialog.css:2 주석이다. 정의 검색 `(^|[{;space])--pxe-...:`는 0건. dialogs.test.ts:408 통과."
+          },
+          {
+            "criterion": "계약 준수(계약 타입 사용, 경계의 any·as 단언, owns 밖 변경)",
+            "passed": true,
+            "evidence": "dialog.ts:418 `export const dialogsApi: DialogsApi`, 메서드 시그니처가 types.ts:180-188 DialogApi와 같다. 세 파일에서 `any`/`as X` grep 0건. import는 core/types, io/types, io/export(reads 목록에 있음), ui/types뿐이다. 구현 담당 changed_files 5개가 owns 5개와 같다. 프로젝트가 git 저장소가 아니라 파일 이력으로 owns 밖 변경을 추가 대조하지는 못했다."
+          },
+          {
+            "criterion": "pixel-art-domain 규칙: 내보내기는 정수 배율·결과 크기는 실제 내보내기와 같은 계산",
+            "passed": true,
+            "evidence": "export-dialog.ts:76-85 isScale(정수 ≥1)만 배율 선택지에 넣고, :110-114·:170-177에서 정수가 아니면 null(확인 비활성)을 돌려준다. 시트 크기는 :72 exportApi.sheetLayout을 그대로 쓴다. 헤드리스 Chrome에서 격자 열 수 100(6프레임) 입력 시 '197 × 32'로 export.ts:89-96의 열 수 자르기와 같은 결과가 나왔다."
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/ui/dialog.ts",
+            "line": 60,
+            "problem": "NATIVE_ENTER_TAGS에 'SELECT'가 들어 있다. 그런데 두 내보내기 대화상자는 열릴 때 첫 초점이 select(PNG는 배율, 시트는 배치)에 간다(dialog.ts:340). 그래서 대화상자를 열고 바로 Enter를 누르면 아무 일도 일어나지 않는다. 헤드리스 Chrome 확인 결과는 {focus:'scale', stillOpen:true}였다. spec의 'Enter 확인'과 다르고, UX 검토에서 'Enter로 내보내기가 안 된다'로 보고될 수 있다. 대화상자 안 keydown은 layer에서 전파가 막혀 편집기의 Enter(재생·정지)로도 넘어가지 않으므로, 이 Enter는 결과 없이 버려진다.",
+            "fix_hint": "닫힌 select에서 Enter를 누를 때 Chrome에는 정해진 기본 동작이 없으므로 NATIVE_ENTER_TAGS에서 'SELECT'를 빼서 Enter가 확인이 되게 한다. select를 그대로 두려면 첫 초점 대상을 'input, textarea'로 좁히고, 입력칸이 없는 본문(PNG 내보내기)에서는 확인 버튼에 초점을 준다. 어느 쪽을 고르든 dialogs.test.ts:230의 SELECT 기대값을 바꾸고, 내보내기 대화상자에서 Enter로 확인되는 테스트를 추가한다."
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui-preview-effects",
+      "wave": "W3",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/ui/preview-panel.ts",
+        "src/ui/effects-panel.ts",
+        "src/ui/preview.css",
+        "src/ui/preview-effects.test.ts"
+      ],
+      "summary": "미리보기 패널과 효과 패널을 구현했다. 수용 기준 7개는 테스트 31개로 확인하며 모두 통과했다. 계약 변경 요청은 없다.\n\n[구현]\n- 미리보기 패널(preview-panel.ts)\n  - `createPreviewPanel`은 `PreviewPanelFactory`다. 순수 함수 `frameAt`, `previewCanvasSize`, `checkerCellsB`, `previewBackgroundFromHex`, `needsPreviewRedraw`를 함께 내보낸다.\n  - 테스트용으로 가짜 시계를 받는 `createPreviewPanelWith(ctx, timer)`를 내보낸다. 다른 모듈은 이 이름을 쓰지 않는다(아키텍처 5절이 허용한 방식).\n  - 그리는 순서: clearRect → 배경 → compositeFrame을 보조 캔버스에 putImageData → `drawImage`로 정수 배율 확대.\n  - 배경은 단색 fillRect이거나, 체커보드(CANVAS_COLORS.checkerA·B, 8 캔버스 화소 칸, 왼쪽 위 칸이 A로 렌더러와 같은 무늬)다.\n  - 패널 안의 컨트롤\n    - 재생·정지 버튼(`data-action` preview.togglePlay)과 '프레임 n/m' 표시\n    - 배율 버튼 1x·2x·4x\n    - 배경 버튼: 체커보드, #081818·#000000·#ffffff 견본(`data-background`)\n    - hex 입력칸(name `preview-background`). 잘못 입력하면 `is-invalid`와 `aria-invalid`를 붙인다.\n- 효과 패널(effects-panel.ts)\n  - 외곽선: 위치·이웃·범위 select, 색 hex 입력, '주 색' 버튼, '외곽선 적용' 버튼(outline.apply).\n  - 색 교체: 바꿀 색·새 색 hex 입력, 두 칸 모두에 '주 색'·'보조 색' 버튼, 범위 select, '색 교체' 버튼(colorReplace.apply).\n  - 범위 select는 두 기능에 하나씩 있다. 계약의 EffectSettings.scope가 하나라서 두 select는 같은 값을 보인다.\n  - 입력을 바꾸면 effects.set으로 저장한다. 적용 버튼은 누르는 시점의 `store.getState().effects`를 그대로 액션에 담는다.\n  - 자동화가 요소를 찾을 수 있게 입력칸과 select에 name을 붙였다: `outline-placement`, `outline-neighbors`, `outline-color`, `outline-scope`, `replace-from`, `replace-to`, `replace-scope`.\n- preview.css: 배치만 정한다. 색은 var(--pxe-…)로만 쓰고 변수 정의는 없다.\n\n[테스트]\n- node 환경이라 테스트 파일 안에 가짜 DOM을 두었다. 가짜 캔버스는 화소 배열을 가지며, 크기를 바꾸면 화소를 지우고 imageSmoothingEnabled를 true로 되돌린다. drawImage는 최근접 확대로 칠하고 호출 시점의 smoothing 값을 기록한다.\n- 패널은 실제 storeApi 저장소에 연결했다. 디스패치는 preview.set·togglePlay·effects.set만 저장소에 반영하고 받은 액션을 모두 기록한다. actionsApi는 같은 웨이브라 쓰지 않았다.\n- 화소 결과는 손으로 적은 ASCII 격자와 비교한다.\n- 구현 일부를 일부러 틀리게 바꾼 사본 8개(smoothing 미지정, frameAt 경계, 재생 중 다시 그리지 않음, 배경과 합성 순서 뒤바꿈, 적용 버튼이 처음 설정 사용, 재생 시작 때 경과 시간 미초기화, live 알림 무시, 체커 무늬 반전)로 테스트를 돌렸고, 8개 모두 테스트가 실패했다. 사본은 원래대로 되돌렸다.\n\n[(브라우저) 기준별 코드 위치]\n- 64×64 캔버스와 pixelated, smoothing false: src/ui/preview-panel.ts:184-186, 340-355\n- #081818 배경: src/ui/preview-panel.ts:313-325, 352\n- 재생 순서(0→5→0): src/ui/preview-panel.ts:368-386, 34\n- 재생 중 상태 불변: tick은 dispatch·store.set을 부르지 않는다(src/ui/preview-panel.ts:368-379).\n- 외곽선 버튼: src/ui/effects-panel.ts:105, 294\n\n[참고] 첫 자체 검사 때 같은 웨이브의 src/ui/shell.test.ts에 다른 파일 타입 오류 18건이 있었고, 마지막 실행에서는 0건이었다.",
+      "verdict": {
+        "item_id": "ui-preview-effects",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "frameAt([100,100,100], t)는 t=0→0, 99→0, 100→1, 299→2, 300→0이고 frameAt([100,50],120)은 1이다",
+            "passed": true,
+            "evidence": "src/ui/preview-effects.test.ts:503-510에서 기준의 여섯 값을 손으로 적은 기대값과 비교한다. 직접 실행한 `npx vitest run src/ui/preview-effects.test.ts` 결과는 'Tests 31 passed (31)'이다. 구현 src/ui/preview-panel.ts:34-51은 전체 길이로 나눈 나머지(43행)가 속한 프레임을 고른다."
+          },
+          {
+            "criterion": "(브라우저) 32×32 문서에서 배율 2면 미리보기 캔버스(document.getElementById('pxe-preview-canvas'))가 64×64이고 image-rendering이 pixelated, imageSmoothingEnabled가 false다",
+            "passed": true,
+            "evidence": "코드 경로는 다음과 같다. preview-panel.ts:184 `canvas.id = UI_ELEMENT_IDS.previewCanvas`, :186 `canvas.style.imageRendering = 'pixelated'`, :344-347에서 크기를 문서×배율로 정하고, :349와 :354에서 그릴 때마다 `g.imageSmoothingEnabled = false`를 지정한다. preview.css:31에도 `image-rendering: pixelated`가 있다. 테스트 preview-effects.test.ts:571-590은 크기를 바꾸면 smoothing이 초기화되는 가짜 캔버스로 확인한다. QA 확인용 테스트 _workspace/qa-probes/ui-preview-effects.probe.test.ts에서 실제 actionsApi로 [64,64,'pixelated',false]를 얻었고, 4x에서는 [128,128,false]였다(5 passed). 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 배경을 #081818로 바꾸면 투명 화소 위치의 미리보기 캔버스 화소가 (8,24,24)다",
+            "passed": true,
+            "evidence": "코드 경로: 견본 버튼(preview-panel.ts:264-266)이나 hex 입력칸 change(:284-291)가 preview.set background를 보낸다. 그리기는 :352 paintBackground(:315-317 fillRect 단색)를 먼저 하고 :353-355에서 합성 결과를 drawImage로 올리는 순서다. 테스트 preview-effects.test.ts:604-630은 견본 클릭 뒤 pixel(2,0)이 {8,24,24,255}인지 확인한다. 확인용 테스트에서도 실제 actionsApi와 hex 입력 '#081818'로 pixel(2,0)과 pixel(63,63)이 (8,24,24,255)였다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 프레임 6개·각 100ms에서 재생하면 1초 동안 currentFrame이 0부터 5까지 순서대로 바뀌고 다시 0으로 돌아온다",
+            "passed": true,
+            "evidence": "코드 경로: startPlay(preview-panel.ts:381-387)가 playStart를 now로 두고 경과 시간을 0으로 맞춘다. tick(:368-379)은 rAF마다 frameAt(durations, now-playStart)를 구하고 currentFrame(:407-409)은 playFrame을 돌려준다. 테스트 preview-effects.test.ts:745-763은 가짜 시계 16ms 간격에서 순서 [0,1,2,3,4,5,0,1,2,3,4]와 캔버스에 보이는 프레임이 일치하는지 확인한다. 확인용 테스트에서 실제 preview.togglePlay로 재생했을 때 seq.slice(0,7)이 [0,1,2,3,4,5,0]이었고 화면 불일치는 0건이었다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 재생 중에도 activeFrame과 셀 데이터가 바뀌지 않는다",
+            "passed": true,
+            "evidence": "tick(preview-panel.ts:368-379)은 지역 변수 playFrame과 draw만 바꾸고 dispatch나 store.set을 부르지 않는다. draw(:340-357)는 compositeApi.compositeFrame 결과를 보조 캔버스에 올릴 뿐 셀에 쓰지 않는다. 테스트 preview-effects.test.ts:765-787은 activeFrame 2 고정, allCelHashes·revision·undoDepth 불변, 보낸 액션이 togglePlay 하나뿐인지 확인한다. 확인용 테스트에서도 실제 actionsApi로 activeFrame 3, revision, 셀 해시가 변하지 않았고, 정지 뒤 currentFrame이 3, 대기 중인 rAF는 0건이었다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 외곽선 적용 버튼은 같은 설정의 outline.apply 액션과 같은 결과(celHash)를 낸다",
+            "passed": true,
+            "evidence": "코드 경로: 버튼 click(effects-panel.ts:292-295)이 클릭 시점의 store.getState().effects로 outlineApplyAction(:105-108)을 만든다. 이 액션은 placement·neighbors·color·scope를 모두 명시하므로 actions.ts:709-721의 기본값 병합과 관계없이 같은 설정으로 처리된다. 항목 테스트 preview-effects.test.ts:907-943은 같은 웨이브 actionsApi를 쓰지 않아 액션 내용만 비교하고 celHash는 비교하지 않는다. 그래서 QA 확인용 테스트에서 실제 actionsApi를 연결해 확인했다. 레이어 2개·프레임 2개 문서에 UI 입력으로 '안쪽·8이웃·#080808·전체'를 적용하고, 이어서 '바깥쪽·4이웃·#08F8F8·레이어'를 버튼으로 적용했다. 그 결과의 모든 셀 해시가 같은 설정을 actionsApi.apply로 직접 보낸 문서와 같았고 undoDepth는 둘 다 2였다(5 passed). 색 교체 버튼도 같은 방식으로 일치했다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "preview.css에서 var(--…)로 쓰는 이름은 모두 계약 UI_THEME_VARS의 키이고, preview.css에 '--pxe-'로 시작하는 변수 정의(이름: 값)가 없다(파일 검색으로 확인)",
+            "passed": true,
+            "evidence": "직접 grep한 결과, var()로 쓰는 이름은 --pxe-border, --pxe-canvas-bg, --pxe-gap, --pxe-mono, --pxe-muted, --pxe-radius, --pxe-text 7개이고 모두 src/ui/types.ts UI_THEME_VARS의 키다. `--pxe-…:` 정의 검색 결과는 '없음'이다. 테스트 preview-effects.test.ts:1035-1042도 같은 검사를 하며 통과한다."
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/ui/preview-panel.ts",
+            "line": 344,
+            "problem": "미리보기 캔버스의 CSS 크기가 캔버스 화소 크기와 같아서, devicePixelRatio가 정수가 아닌 화면에서는 브라우저가 소수 배율로 다시 확대한다. dpr 1.25에서 2x면 2.5배, dpr 1.5에서 1x면 1.5배가 되어 화소 폭이 고르지 않게 보인다. 명세가 '캔버스 크기 = 문서 크기 × preview.scale'로 정했고 수용 기준(64×64)은 충족하므로 이 항목의 결함은 아니다. 명세 차원의 문제다(계약 변경 필요 여부는 설계 담당이 판단).",
+            "fix_hint": "설계 담당이 정할 사항이다. 예를 들어 canvas.style.width를 width × round(dpr) / dpr px로 지정해 장치 화소 기준 정수 배율을 유지하거나, 미리보기 배율을 장치 화소 기준으로 정의하는 방안이 있다."
+          },
+          {
+            "severity": "minor",
+            "file": "src/ui/effects-panel.ts",
+            "line": 232,
+            "problem": "hex 입력값이 현재 설정과 같은 색이면(예: 저장된 #08f8f8에 '#08F8F8' 입력) 실제 actionsApi의 setEffects가 NO_CHANGE를 돌려주고 저장소가 알리지 않는다. 그래서 syncEffects가 실행되지 않아 입력칸에 대문자 표기가 그대로 남는다. 항목 테스트의 가짜 디스패치는 항상 store.set을 불러 이 경우를 재현하지 못한다. 동작 결과는 같고 표기만 다르다.",
+            "fix_hint": "change 처리에서 effects.set을 보낸 뒤 `input.value = colorApi.toHex(color)`로 입력칸을 직접 정규화하면 된다. preview-panel.ts:290 배경 hex 입력칸에도 같은 처리를 하면 된다."
+          }
+        ]
+      }
+    },
+    {
+      "id": "ui-input",
+      "wave": "W4",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/ui/keymap.ts",
+        "src/ui/canvas-input.ts",
+        "src/ui/input.test.ts"
+      ],
+      "summary": "keymapApi(src/ui/keymap.ts)와 canvasInputApi(src/ui/canvas-input.ts)를 구현했다. 수용 기준 16개를 테스트 49개로 검사하며, 테스트 이름에 수용 기준 문장을 그대로 넣었다. 자체 검사는 타입 오류 0건, 테스트 49개 통과다. 직접 넣은 변이 6개(Alt 비교 누락, Esc preventDefault 제거, Shift 조합 무시, 같은 화소 중복 호출 허용, 끌기 이동량 누적 반올림, 입력칸 검사 제거)는 모두 테스트가 잡았다.\n\n구조: 판단 로직은 DOM 없이 가짜 이벤트로 검사할 수 있게 나눴다. keymap은 createKeydownHandler(keymap.ts:115)가 판단하고 attach(keymap.ts:133)는 window keydown 버블 단계에 연결만 한다. canvas-input은 createCanvasInputController가 판단하고 attach(canvas-input.ts:448)는 이벤트 연결, 포인터 캡처, cursor, touch-action만 맡는다. 이 보조 함수와 타입(KeyDownEventLike, toTargetLike, PointerEventLike, createWheelZoomGate 등)은 소유 파일 안에서 내보내며 계약은 바꾸지 않았다. 타입 단언(as)은 쓰지 않았다.\n\nspec보다 더 정한 동작:\n- 단축키 반복 입력은 frame.prev·next, view.zoomIn·zoomOut, edit.undo·redo만 다시 실행한다. 다른 키는 preventDefault만 하고 다시 실행하지 않는다. Shift+N을 누르고 있어도 레이어가 수십 개 생기지 않게 하려는 것이다.\n- 휠 줌은 새 조작의 첫 이벤트에서 바로 한 단계 옮긴다. 이어지는 이벤트는 이동량을 모아 100마다 한 단계 옮기고, 150ms 넘게 쉬거나 방향이 바뀌면 새 조작으로 본다. 트랙패드에서 1배에서 64배로 단숨에 가는 것을 막는다.\n- 누르는 중에는 화소나 수정 키가 바뀐 이벤트에만 tool.move를 부른다. spec의 \"누르는 중이면 tool.move\" 문구보다 좁다.\n- 화면 이동량은 끌기 시작점 기준으로 계산한다. CSS 대 장치 비율이 1.5일 때 반올림 오차가 쌓이지 않는다.\n- 보기가 바뀌거나 문서가 교체되면 마지막 포인터 위치로 hover를 다시 계산한다. 마이크로태스크로 미뤄 실행한다.\n- 포인터가 모달(aria-modal=\"true\") 안에 있으면 Space를 가로채지 않는다. 대화상자 버튼을 Space로 누를 수 있게 하려는 것이다.\n- 누르지 않은 상태에서 Alt를 누른 채 움직이면 스포이트 커서를 보인다.\n\n(브라우저) 기준의 판단 로직은 Node 테스트로 검사했다. 브라우저에서 확인할 연결 위치는 아래와 같다.\n- 텍스트 입력칸에서 b 입력: keymap.ts:115 createKeydownHandler의 isTextInputTarget 검사\n- 화소 중심 클릭과 경계 클릭: canvas-input.ts:182 toPixel이 viewportApi.layout과 clientToPixel에 renderer.metrics()를 넘긴다\n- Space 끌기와 휠: canvas-input.ts:270(화면 이동 분기), 293 pointerMove, 355 wheel, 504 wheel 리스너(passive false)\n- Alt 클릭: canvas-input.ts:283 tools[pointerTool(...)]\n- 끌기 중 Esc: canvas-input.ts:385(취소 후 preventDefault), 506 window keydown 캡처 단계\n- 오른쪽 클릭: canvas-input.ts:350 contextMenu의 preventDefault와 button 2 전달\n- Alt+N: keymap 표 판정\n\n참고: src/tools/에 도구 구현(W2 tools-paint, tools-shape-select)이 아직 없다. 그래서 테스트는 트랜잭션으로 한 화소씩 칠하는 시험용 도구를 썼다. 저장소와 액션은 실제 storeApi와 actionsApi를 썼다.",
+      "verdict": {
+        "item_id": "ui-input",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "findConflicts(DEFAULT_KEYMAP)은 []다",
+            "passed": true,
+            "evidence": "input.test.ts:334 toEqual([]) 통과. 검증 담당 확인 테스트 _workspace/qa-probes/ui-input.probe.test.ts에서 다시 확인했고, 수정 키를 생략한 항목과 false로 적은 항목을 같은 조합으로 묶는지도 확인했다(keymap.ts:57-64 comboText). check-module.mjs 결과는 '테스트 49 passed, 타입 오류 0건'이다."
+          },
+          {
+            "criterion": "match는 KeyB→펜 … Ctrl+KeyS→file.save를 돌려준다",
+            "passed": true,
+            "evidence": "input.test.ts:356 테스트가 17개 사례를 손으로 적은 Action과 비교한다. 검증 담당 probe는 key를 읽으면 예외를 내는 Proxy 이벤트로 같은 표를 다시 확인했고, Meta+KeyS→file.save와 Ctrl+Shift+KeyZ→edit.redo까지 확인했다. 결과는 8 passed다."
+          },
+          {
+            "criterion": "key가 'ㅠ'이고 code가 'KeyB'인 이벤트(한글 입력 상태)도 펜으로 맞춘다",
+            "passed": true,
+            "evidence": "input.test.ts:381 통과. 브라우저 probe(CDP 실제 키 입력 key 'ㅠ', code KeyB)도 dpr 2와 1.5에서 \"입력칸 밖에서 key 'ㅠ'·code KeyB → 펜\" PASS다."
+          },
+          {
+            "criterion": "Ctrl 없이 KeyZ만 누른 이벤트는 어느 항목과도 맞지 않는다",
+            "passed": true,
+            "evidence": "input.test.ts:387 toBeNull 통과. 근거 코드는 keymap.ts:25-27 sameModifier((binding ?? false) === pressed)로, 생략한 수정 키를 '누르지 않음'으로 정확히 비교한다."
+          },
+          {
+            "criterion": "isTextInputTarget은 INPUT(text·number·range), TEXTAREA, SELECT, contentEditable에 true, BUTTON·CANVAS·INPUT(checkbox)에 false다",
+            "passed": true,
+            "evidence": "input.test.ts:449 통과. keymap.ts:45-54는 계약 주석(types.ts:273)의 제외 목록 button·checkbox·radio·submit·reset·color·file을 그대로 쓴다(keymap.ts:9)."
+          },
+          {
+            "criterion": "(브라우저) 텍스트 입력칸에 'b'를 입력해도 도구가 바뀌지 않는다",
+            "passed": true,
+            "evidence": "코드 경로는 keymap.ts:122 isTextInputTarget(toTargetLike(e.target))이다. 입력칸이 대상이면 preventDefault 전에 반환한다. Node 테스트는 input.test.ts:475다. 실제 Chrome 확인(_workspace/qa-probes/browser/ui-input.cdp.mjs, 결과 ui-input.dpr2.result.txt·ui-input.dpr1_5.result.txt)에서 tool rect 유지, 입력칸 값 'b'가 PASS다. 앱 조립 후 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) zoom 8 이상에서 __pxe.pixelToClient로 얻은 (0,0)·(31,31)·(15,7) 화소 중심을 클릭하면 그 화소만 바뀌고 주변 8화소는 그대로다",
+            "passed": true,
+            "evidence": "canvas-input.ts:182-187 toPixel은 viewportApi.layout과 clientToPixel에 metrics()를 넘기고, floor는 viewport.ts:68-71에 있다. 클릭은 canvas-input.ts:284·290 경로로 처리한다. Node 테스트는 input.test.ts:618(손 계산 좌표)이다. 검증 담당 probe의 B16 무작위 400회(비율 1·1.25·1.5·2·3, 줌·팬 무작위)에서 pixelToClient 중심을 누르면 모두 그 화소가 도구로 갔다. 실제 Chrome dpr 2에서 zoom 8·12·16, dpr 1.5에서 zoom 8·12로 칠해진 화소가 그 하나뿐인 것을 확인해 PASS다. dpr 1.5·zoom 16의 (0,0)·(31,31)은 중심이 캔버스 밖이라 건너뛰었다. 앱 조립 후 __pxe로 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 화소 경계에서 0.5 css px 안쪽을 클릭하면 커서 미리보기가 가리킨 칸과 칠해진 칸이 같다",
+            "passed": true,
+            "evidence": "hover(canvas-input.ts:305-306)와 도구 입력(canvas-input.ts:284-287)이 같은 toPixel을 쓴다. Node 테스트는 input.test.ts:648이다. probe는 비율 1·1.5·2, zoom 8·12·16, 경계 4곳에서 ±0.5 css의 hover와 도구 칸이 같고 기대 칸과도 일치함을 확인했다. 실제 Chrome dpr 2·1.5에서 받은 clientX가 178.83처럼 소수일 때도 hover와 칠한 칸이 같아 PASS다. 렌더러 커서 미리보기 연결은 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) Space를 누른 채 끌면 view.panX·panY만 바뀌고 셀 해시는 그대로다. 휠을 돌려도 zoom은 ZOOM_LEVELS 값이다",
+            "passed": true,
+            "evidence": "Space 처리 경로는 canvas-input.ts:374-383 → 270-276 → 294-300 panBy(시작점 기준) → 234-242 setView(바뀐 키만)다. 휠 경로는 355-364 stepZoom·zoomAt이고, 504에서 passive false로 등록한다. Node 테스트는 input.test.ts:886·965다. 실제 Chrome dpr 2에서 pan +20/-10, dpr 1.5에서 +15/-7이었고, zoom·셀 해시·undoDepth는 그대로, 도구 호출은 0회였다. 휠 이벤트 55개 모두 preventDefault되었고 zoom은 늘 ZOOM_LEVELS 값이었으며 64와 1에서 멈췄다. 페이지 scrollY는 0이다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 펜 도구에서 Alt를 누른 채 클릭하면 화소가 바뀌지 않고 primary가 그 화소 색이 된다",
+            "passed": true,
+            "evidence": "canvas-input.ts:283 tools[pointerTool(s.tool, lastMods)]가 처리하고, pointerTool은 19-23행에 있다. Node 테스트는 input.test.ts:768(시험용 스포이트)이다. 실제 Chrome dpr 2·1.5에서 Alt 클릭 결과 셀 해시는 그대로, primary는 #f80808, tool은 pen, 호출은 eyedropper.down/up이어서 PASS다. 실제 스포이트 도구(W2 tools-paint)가 아직 없어 시험용 도구로 확인했다. 앱 조립 후 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 끌기 도중 Esc를 누르면 셀 해시가 획 전과 같고 undoDepth가 그대로이며 선택 영역은 해제되지 않는다",
+            "passed": true,
+            "evidence": "canvas-input.ts:385-389에서 cancelStroke 후 preventDefault한다. 이 리스너는 506행의 window keydown 캡처 단계다. keymap.ts:121은 defaultPrevented 이벤트를 무시한다. Node 테스트는 input.test.ts:811이다(같은 이벤트를 두 처리기에 차례로 넣는다). 실제 Chrome dpr 2·1.5에서 끌기 중 화소 2개가 칠해진 뒤 Esc를 누르면 해시와 undoDepth가 같고 selection {0,0,4,4}가 유지되었다. 호출은 pen.down, move, cancel 순서였고 up은 없어 PASS다. 누르지 않을 때의 Esc는 선택 해제로 PASS다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) 캔버스에서 오른쪽 클릭하면 브라우저 메뉴가 뜨지 않고 보조 색으로 칠해진다",
+            "passed": true,
+            "evidence": "canvas-input.ts:350-353에서 contextmenu를 preventDefault하고, 280행에서 button 2를 넘기며 331행 up도 a.button을 쓴다. Node 테스트는 input.test.ts:719다. 실제 Chrome dpr 2·1.5에서 'contextmenu prevented=true'였고 (2,1)이 248,248,248,255여서 PASS다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "pointerTool('pen', alt만)·pointerTool('rect', alt만)은 'eyedropper', select·move는 그대로, alt+shift·alt+ctrl은 'pen'이다",
+            "passed": true,
+            "evidence": "input.test.ts:560 통과. canvas-input.ts:21 `if (!mods.alt || mods.ctrl || mods.shift) return current;`과 22행 ALT_EYEDROPPER_TOOLS 포함 검사로 처리한다. probe에서 같은 기대값을 다시 확인해 통과했다."
+          },
+          {
+            "criterion": "code 'KeyN'·altKey true·key '˜'는 frame.duplicate, shift는 layer.add, 수정 키 없는 KeyN은 null",
+            "passed": true,
+            "evidence": "input.test.ts:394 통과. probe에서 Alt+Shift+N이 null인 것까지 확인했다."
+          },
+          {
+            "criterion": "keymap.ts의 match 구현(주석 제외)은 이벤트의 key 속성을 읽지 않는다(코드 확인)",
+            "passed": true,
+            "evidence": "keymap.ts:30-43 match 본문은 e.code·e.ctrlKey·e.metaKey·e.shiftKey·e.altKey만 읽는다. input.test.ts:418(소스 본문 정규식)과 400(getter 계수)이 통과했다. probe에서 key 접근 시 예외를 내는 Proxy로 표의 모든 code와 수정 키 16조합을 확인했고 예외가 없었다."
+          },
+          {
+            "criterion": "(브라우저) Alt를 누른 채 N을 누르면 프레임이 복제되고 state.tool은 그대로다",
+            "passed": true,
+            "evidence": "keymap.ts:124 match → 127 preventDefault → 129 dispatch 경로다. Alt만 누른 상태는 표에 없어 도구를 바꾸지 않는다. Node 테스트는 input.test.ts:514다. 실제 Chrome에서 AltLeft 누름 후 KeyN(key '˜', altKey true)을 보내면 frames 2, activeFrame 1, tool pen이어서 PASS다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "계약 준수·소유 파일·타입 검사",
+            "passed": true,
+            "evidence": "`node .claude/skills/editor-build/scripts/check-module.mjs src/ui/keymap.ts src/ui/canvas-input.ts src/ui/input.test.ts`를 직접 실행한 결과 '소유 파일 오류 0건, 다른 파일 오류 0건 / Tests 49 passed / 결과: 통과'다. 전체 `npx tsc --noEmit`도 오류 없이 끝났다. 전체 `vitest run src/` 결과는 26 files, 731 passed다. 소유 파일에서 as·any·@ts- 패턴을 grep한 결과 0건이다. keymapApi: KeymapApi(keymap.ts:141), canvasInputApi: CanvasInputApi(canvas-input.ts:532)이다. W3 종료 뒤 바뀐 파일은 ui-input 소유 3개와 같은 웨이브 app-file-actions 소유 파일뿐이다(find -newer). shell.css는 11:52:37 W3 ui-shell 시각에 바뀌었다."
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/ui/canvas-input.ts",
+            "line": 44,
+            "problem": "휠 줌 판정기(createWheelZoomGate)는 150ms 안에 이어진 이벤트의 이동량을 모아 100마다 한 단계 옮긴다. 이 동작은 spec의 '휠 이벤트마다 stepZoom'보다 좁다. 실제 Chrome(CDP, deviceScaleFactor 2)에서 마우스 한 칸(-100)은 DOM deltaY -50으로 들어왔고, 연달아 굴리면 zoom이 두 칸에 한 단계만 움직였다(dpr 2 zooms [16,16,24,24,32,32,...]). 브라우저 확대 150~200%에서도 CSS 기준 delta가 줄어 같은 현상이 생길 수 있다. 수용 기준(zoom은 ZOOM_LEVELS 값)은 통과한다. 구현 담당이 의도해 넣은 동작이므로 UX 검토에서 실제 마우스로 확인할 대상이다.",
+            "fix_hint": "UX 검토에서 마우스 휠 줌이 느리다는 판단이 나오면 canvas-input.ts:53-63에서 손본다. 방법은 둘 중 하나다. |d|가 일정 값(예: 40) 이상인 이벤트를 마우스 한 칸으로 보고 매번 한 단계 옮기거나, 누적 기준을 WHEEL_STEP_DELTA 대신 실제 첫 이벤트의 |d|로 잡아 칸마다 한 단계가 되게 한다. 바꾸면 input.test.ts:581·595의 기대값도 맞춰 고친다."
+          }
+        ]
+      }
+    },
+    {
+      "id": "app-file-actions",
+      "wave": "W4",
+      "rounds": 1,
+      "status": "blocked",
+      "impl": {
+        "item_id": "app-file-actions",
+        "status": "blocked",
+        "changed_files": [
+          "src/app/autosave.ts",
+          "src/app/file-actions.test.ts"
+        ],
+        "self_check": {
+          "passed": true,
+          "output_tail": "== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)\n== 테스트: 통과 (src/app/file-actions.test.ts)\n\n RUN  v5.0.4 /Users/robin/Downloads/pixel-editor\n\n Test Files  1 passed (1)\n      Tests  33 passed (33)\n== 결과: 통과\n\n(참고) npx vitest run src: Test Files 26 passed (26), Tests 731 passed (731). 전체 실행에서 실패한 2건은 모두 _workspace/qa-probes의 결함 재현 테스트다. app-file-actions.probe.test.ts P2는 고치기 전 동작(취소한 화소가 기록에 남음)을 단언하므로 이번 수정 뒤 실패하는 것이 맞다. render-viewport.probe.test.ts는 이 항목과 관계없다."
+        },
+        "contract_change_requests": [
+          {
+            "file": "src/core/types.ts",
+            "change": "EditorStore에 markDirty(): void를 추가한다. 동작: dirty가 이미 true면 아무것도 하지 않는다. false면 dirty=true로 바꾸고 { keys: {'dirty'}, doc: null, live: false }로 알린다. revision과 히스토리는 그대로 둔다. 구현은 src/core/store.ts(core-commands-store 소유)에 넣고 store.test.ts에 테스트를 더한다. 계약이 바뀌면 이 항목을 다시 실행해 file-actions.ts:184의 hideBanner() 앞에서 store.markDirty()를 부르고, 'autosave.restore는 저장된 문서로 바꾸고 hideBanner를 부른다' 테스트에 dirty true 단언과 '복원 뒤 file.new가 confirm을 부른다' 단언을 더한다.",
+            "reason": "명세는 복원한 문서를 아직 파일로 저장하지 않은 상태로 두라고 하지만, replaceDocument 계약(core/types.ts:425)이 dirty=false로 두고 dirty를 true로 만드는 수단은 히스토리 알림뿐이다. 그래서 복원 직후 메뉴 막대에 저장 안 됨 표시(*)가 없고, file.new·file.open이 확인 없이 진행되며, 1초 뒤 자동 저장이 새 문서로 기록을 덮어 복원한 작업이 사라진다(검증 P1). 소유 파일 안에서 고치는 방법 두 가지를 검토했지만 둘 다 쓸 수 없다. 아무것도 바꾸지 않는 명령을 history에 push하면 dirty는 true가 되지만, 눌러도 화면이 그대로인 실행 취소 단계가 하나 생긴다. file-actions 안에 '복원 뒤 저장 안 됨' 플래그를 두면 확인 대화상자만 해결되고, 메뉴 막대 표시처럼 store의 dirty를 읽는 곳은 그대로 틀린다."
+          },
+          {
+            "file": "_workspace/01_architect_plan.json",
+            "change": "app-main 명세 12단계를 바꾼다. 시작할 때 autosaveApi.read로 기록을 먼저 읽는다. 기록이 없으면 바로 autosaveApi.start를 부른다. 기록이 있으면 배너의 [복원]·[버리기]가 끝난 뒤(hideBanner 시점)에 start를 부른다. 이 항목(app-file-actions)의 소유 파일은 바꿀 필요가 없다.",
+            "reason": "검증 결과의 두 번째 major 지적(확인용 P11)이다. 배너는 모달이 아니라서 배너를 둔 채 편집하면 1초 뒤 현재 문서가 옛 기록을 덮어쓴다. 그 뒤 [복원]을 누르면 옛 작업 대신 방금 편집한 문서가 돌아온다. 계획 개정이 필요한 사항이라 설계 담당에게 함께 넘긴다."
+          }
+        ],
+        "summary": "수정 1회차. 지적 3건의 처리 결과는 다음과 같다.\n\n(1) major, file-actions.ts:183: 복원 뒤 dirty가 false로 남는 문제. 계약을 바꾸지 않으면 고칠 수 없어 blocked로 반환한다. EditorStore에는 dirty를 true로 만드는 메서드가 없고, replaceDocument는 계약(core/types.ts:425)대로 dirty=false로 둔다. 소유 파일 안에서 시도할 수 있는 방법 두 가지도 검토했다. 빈 명령을 history에 push하면 눌러도 아무것도 바뀌지 않는 실행 취소 단계가 생긴다. file-actions 안에 플래그를 두면 메뉴 막대의 저장 안 됨 표시가 계속 틀린다. 그래서 둘 다 쓰지 않았다. contract_change_requests에 EditorStore.markDirty() 추가를 요청했다. 계약이 바뀌면 file-actions.ts:184의 hideBanner() 앞에서 store.markDirty()를 부르고, 테스트에 dirty true와 '복원 뒤 file.new가 confirm을 부른다' 단언을 더한다. 이번 회차에서는 file-actions.ts를 바꾸지 않았다.\n\n(2) major, 01_architect_plan.json의 app-main 명세 12단계(배너를 띄운 채 편집하면 옛 기록이 덮이는 문제). 검증 담당 지시대로 이 항목의 코드는 고치지 않았다. 설계 담당이 함께 처리하도록 contract_change_requests 두 번째 항목에 넣었다.\n\n(3) minor, autosave.ts:37: 획 도중에 자동 저장 타이머가 울리면 커밋하지 않은 화소가 기록되는 문제. 소유 파일 안에서 안전하게 고칠 수 있어 고쳤다.\n- 타이머 콜백(autosave.ts:47 onTimer)은 store.history.activeTransaction()이 null이 아니면 쓰지 않고 delayMs 뒤로 다시 미룬다(autosave.ts:38-57). 획을 커밋하면 구독이 타이머를 다시 건다. 획을 취소하면 다음 시도 때 커밋된 상태를 쓴다.\n- flush(autosave.ts:86-93)는 페이지를 떠나기 직전처럼 기다릴 수 없을 때 부르므로, 커밋한 변경을 잃지 않도록 획 도중이어도 바로 쓴다. 그 뒤 획이 아직 진행 중이면 타이머를 한 번 더 걸어 두어, 그 획이 취소되었을 때 커밋된 상태로 기록을 고친다.\n- 추가한 테스트 3개(모두 file-actions.test.ts, 기대 격자는 손으로 적음):\n  - 778행 '트랜잭션 진행 중에는 쓰지 않고 취소 뒤 커밋된 상태를 쓴다'\n  - 810행 '트랜잭션 진행 중 미룬 저장은 그 획을 커밋하면 커밋 시점부터 1000ms 뒤에 한 번 쓴다'\n  - 839행 'flush는 획 도중에도 바로 쓰고, 그 획을 취소하면 1000ms 뒤 커밋된 상태로 다시 쓴다'\n- 변이 확인: onTimer의 트랜잭션 검사를 지우면 세 테스트가 모두 실패한다(3 failed | 30 passed). 원복 뒤에는 33개가 모두 통과한다.\n- 확인용 _workspace/qa-probes/app-file-actions.probe.test.ts의 P2는 고치기 전 동작을 단언하므로 이제 실패한다. 결함이 고쳐졌기 때문에 나오는 실패다.\n\n자체 검사(check-module.mjs, 소유 파일 4개): 소유 파일 타입 오류 0건, 테스트 33개 통과, 결과 통과. src 전체 테스트는 731개가 모두 통과한다. 테스트 파일의 임시 백업은 _workspace/tmp 아래에 두었다가 지웠다."
+      },
+      "verdict": {
+        "item_id": "app-file-actions",
+        "verdict": "fail",
+        "checks": [
+          {
+            "criterion": "file.save는 가짜 files에 'sprite.pxe.json' 파일 하나를 내려받게 하고, 그 내용을 projectApi.parse하면 ok true이며, 실행 뒤 store dirty가 false다",
+            "passed": true,
+            "evidence": "src/app/file-actions.test.ts:217 테스트. 내려받기 1개, filename 'sprite.pxe.json', parse ok, 반투명 화소까지 ASCII 격자 ['K...','.H..','...C']로 비교하고 dirty false를 단언한다. 구현은 file-actions.ts:99-110(download 뒤 markSaved). 변이 M8(markSaved 제거)을 이 테스트가 잡았다(1 failed)"
+          },
+          {
+            "criterion": "dirty인 저장소에서 file.new를 실행하고 confirm이 false면 문서가 그대로이고 ok false다. confirm true와 newDocument {width:16,height:16}이면 문서가 16×16이 된다",
+            "passed": true,
+            "evidence": "file-actions.test.ts:284 테스트. confirm false이면 ok false, newDocument 미호출, doc 객체와 셀 해시가 같다. confirm true이면 16×16, 초기값 {32,32}. 구현 file-actions.ts:76-82. 변이 M9(확인 생략)를 잡았다"
+          },
+          {
+            "criterion": "version 2 프로젝트 텍스트로 file.open을 실행하면 dialogs.message가 level 'error'로 불리고 문서가 그대로다",
+            "passed": true,
+            "evidence": "file-actions.test.ts:332 테스트. messages 1개 level 'error', doc 객체·width 32·셀 해시가 같다. 구현 file-actions.ts:88-90(parse 실패 시 failWithDialog). 변이 M5(대화상자 생략)를 테스트 2개가 잡았다"
+          },
+          {
+            "criterion": "file.exportSheet는 PNG, JSON 두 파일을 이 순서로 내려받고 JSON meta.image는 PNG 파일 이름과 같다",
+            "passed": true,
+            "evidence": "file-actions.test.ts:405 테스트. 내려받기 순서 [['sprite-sheet.png','image/png'],['sprite-sheet.json','application/json']], meta.image 'sprite-sheet.png', PNG 디코딩 크기 96×32가 meta.size와 같다. 구현 file-actions.ts:130-131. 변이 M2(순서 뒤집기)를 잡았다"
+          },
+          {
+            "criterion": "중복 1개가 있는 hex 텍스트로 palette.import를 실행하면 팔레트가 바뀌고 notice text에 건너뛴 수 1이 들어간다",
+            "passed": true,
+            "evidence": "file-actions.test.ts:476 테스트. '#08F8F8' 중복 포함 3줄에서 팔레트 ['#08f8f8','#c808f8'], notice text에 '건너뛴 중복 1개' 포함, undo 한 번으로 15색 복귀. 확인용 P6(_workspace/qa-probes/app-file-actions.probe.test.ts)에서 대문자 .GPL도 문구 '팔레트 2색을 불러왔습니다(건너뛴 중복 1개, 잘못된 줄 1개)'로 통과. 변이 M6을 잡았다"
+          },
+          {
+            "criterion": "autosaveApi.start 뒤 문서를 바꾸고 1000ms가 지나면 storage에 그 revision이 든 AutosaveRecord가 있고, live 알림만 있었으면 쓰지 않는다",
+            "passed": true,
+            "evidence": "file-actions.test.ts:621 테스트. notifyLivePixels 두 번+5000ms 뒤 setCalls 0, 그림 뒤 999ms에 0, 1000ms에 1, record.revision 1. 구현 autosave.ts:12-14, 59-64. 변이 M1(live도 저장), M10(디바운스 재설정 제거), M12(기본 지연 0)를 모두 잡았다"
+          },
+          {
+            "criterion": "autosaveApi.read는 키가 없거나 JSON이 잘못되었으면 null이다",
+            "passed": true,
+            "evidence": "file-actions.test.ts:683 테스트. 키 없음, '{not json', '[1,2]', revision 문자열, getItem 예외에서 null이고 올바른 기록은 그대로 돌려준다. 구현 autosave.ts:85-105. 변이 M7(JSON.parse try 제거)을 잡았다"
+          },
+          {
+            "criterion": "storage.setItem이 예외를 던져도 예외가 밖으로 나오지 않고 onWarn이 한 번만 불린다",
+            "passed": true,
+            "evidence": "file-actions.test.ts:719 테스트. 시도 3번, advanceTimersByTime·flush가 throw하지 않고 warns 1개 level 'warn'. 구현 autosave.ts:26-35, 48-50. 변이 M4(한 번 제한 제거), M11(catch 제거)을 잡았다"
+          },
+          {
+            "criterion": "autosave.restore는 저장된 문서로 바꾸고 hideBanner를 부른다",
+            "passed": true,
+            "evidence": "file-actions.test.ts:554 테스트. 문서가 runner 8×8, 셀 해시 일치, hideBanner 1회. 구현 file-actions.ts:171-187. 변이 M3(hideBanner 생략)을 잡았다. 다만 복원 뒤 dirty가 false로 남는 문제는 issues 참고"
+          },
+          {
+            "criterion": "자체 검사 재실행",
+            "passed": true,
+            "evidence": "node .claude/skills/editor-build/scripts/check-module.mjs (owns 4개) 출력: '타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건', 'Tests 30 passed (30)', '결과: 통과'. npm test 전체 'Test Files 26 passed, Tests 727 passed', tsc --noEmit 오류 0건"
+          },
+          {
+            "criterion": "계약 준수(any·as 단언 없음, 계약 타입 사용, owns 밖 변경 없음)",
+            "passed": true,
+            "evidence": "grep으로 owns 4개 파일에서 'as X', ': any', '@ts-' 0건. fileActionsApi·browserFilesApi·autosaveApi가 src/app/types.ts의 FileActionsApi·BrowserFilesApi·AutosaveApi 타입으로 내보내진다(file-actions.ts:239, browser-files.ts:74, autosave.ts:111). 12:00 이후 바뀐 src 파일은 owns 4개와 ui-input 소유(src/ui/keymap.ts, canvas-input.ts, 같은 W4 병렬 항목)뿐이다"
+          },
+          {
+            "criterion": "픽셀 정확성 규칙(버퍼에서 직접 PNG, 정수 배율, 반투명 화소 보존)",
+            "passed": true,
+            "evidence": "exportPng·exportSheet는 exportApi 결과 bytes를 그대로 내려받는다(file-actions.ts:118-119, 128-131). 2배 내보내기 8×6 격자를 손으로 적어 비교한다(file-actions.test.ts:450). 확인용 P3에서 배율 1.5는 예외 없이 ok false, 내려받기 0, 오류 알림. 저장 왕복에서 반투명 #08f8f880 보존(file-actions.test.ts:237)"
+          },
+          {
+            "criterion": "(명세 의도) 복원한 문서는 아직 파일로 저장되지 않은 상태로 다룬다",
+            "passed": false,
+            "evidence": "확인용 P1(_workspace/qa-probes/app-file-actions.probe.test.ts:110) 통과 결과: restore 직후 dirty false, 이어서 file.new가 confirm 없이 진행되어 복원한 화소 (2,2)가 사라진다. 원인은 src/core/store.ts:251 replaceDocument의 'dirty: false'와 core/types.ts:425 계약"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "major",
+            "file": "src/app/file-actions.ts",
+            "line": 183,
+            "problem": "계약 변경 필요. 명세는 '복원한 문서는 아직 파일로 저장되지 않았으므로 markSaved하지 않는다'로 복원 문서를 저장 안 됨 상태로 두려 하지만, EditorStore.replaceDocument 계약(core/types.ts:425, 구현 store.ts:251)이 dirty를 false로 두고 dirty를 true로 만드는 수단이 없다. 그래서 복원 직후 메뉴 막대의 저장 안 됨 표시(*)가 없고, file.new·file.open이 '저장하지 않은 변경이 있습니다' 확인 없이 진행된다. 이어서 자동 저장이 1초 뒤 새 문서로 기록을 덮어 복원한 작업이 사라진다(확인용 P1에서 confirm 호출 0회, (2,2) 화소가 투명으로 바뀜).",
+            "fix_hint": "설계 담당: EditorStore에 markDirty()(dirty=true, keys {'dirty'} 알림)를 추가하거나 replaceDocument(doc, opts?: { dirty?: boolean })로 넓힌다. 그 뒤 구현 담당은 file-actions.ts:183의 hideBanner 앞에서 store.markDirty()를 부르고, file-actions.test.ts:554 테스트에 'dirty가 true'와 '복원 뒤 file.new가 confirm을 부른다' 단언을 더한다. 이번 회차에서는 contract_change_requests에 이 요청을 올린다."
+          },
+          {
+            "severity": "major",
+            "file": "_workspace/01_architect_plan.json",
+            "problem": "계약 변경 필요(app-main 명세 12단계). 이 항목의 소유 파일은 바꿀 필요가 없다. 계획은 autosaveApi.start를 부른 뒤 read로 배너를 띄운다. 배너는 모달이 아니므로 사용자가 배너를 두고 편집하면 1초 뒤 옛 기록이 현재 문서로 덮인다. 그 뒤 [복원]을 누르면 옛 작업이 아니라 방금 편집한 문서가 돌아온다(확인용 P11, probe.test.ts:277: 이름 'yesterday'·(7,7) 빨강 기록이 사라지고 'sprite'·(0,0) 파랑이 복원됨). 구현 담당도 summary 참고 사항 2로 같은 문제를 적었다.",
+            "fix_hint": "설계 담당이 app-main 명세를 바꾼다: 시작할 때 autosaveApi.read로 기록을 먼저 읽고, 기록이 있으면 배너의 [복원]·[버리기]가 끝난 뒤(hideBanner 시점)에 autosaveApi.start를 부르거나, 기록이 없을 때만 바로 start한다. 이 항목 구현 담당은 이 지적에 대해 코드를 고치지 않는다."
+          },
+          {
+            "severity": "minor",
+            "file": "src/app/autosave.ts",
+            "line": 37,
+            "problem": "write()가 히스토리 트랜잭션 진행 중인지 보지 않고 직렬화한다. 직전 커밋의 타이머가 다음 획 도중에 울리면 아직 커밋하지 않은 화소가 기록에 들어가고, 그 획을 Esc 등으로 취소하면 revision이 오르지 않아 취소한 화소가 다음 커밋 전까지 기록에 남는다. 그 사이 새로 고침하거나 탭이 닫히면 복원했을 때 사용자가 취소한 화소가 나타난다(확인용 P2, probe.test.ts:130: 취소 뒤 문서의 (5,5)는 투명인데 기록의 (5,5)는 #0000ff). record.revision도 실제 내용과 맞지 않는다.",
+            "fix_hint": "autosave.ts write()의 맨 앞에서 store.history.activeTransaction() !== null이면 쓰지 않고 timer = setTimeout(write, delayMs)로 다시 걸어 둔다(획이 커밋되면 구독에서 타이머가 재설정되고, 취소되면 다음 시도에서 커밋된 상태를 쓴다). file-actions.test.ts의 autosaveApi 묶음에 '트랜잭션 진행 중에는 쓰지 않고 취소 뒤 커밋된 상태를 쓴다' 테스트를 더한다."
+          }
+        ]
+      },
+      "contract_change_requests": [
+        {
+          "file": "src/core/types.ts",
+          "change": "EditorStore에 markDirty(): void를 추가한다. 동작: dirty가 이미 true면 아무것도 하지 않는다. false면 dirty=true로 바꾸고 { keys: {'dirty'}, doc: null, live: false }로 알린다. revision과 히스토리는 그대로 둔다. 구현은 src/core/store.ts(core-commands-store 소유)에 넣고 store.test.ts에 테스트를 더한다. 계약이 바뀌면 이 항목을 다시 실행해 file-actions.ts:184의 hideBanner() 앞에서 store.markDirty()를 부르고, 'autosave.restore는 저장된 문서로 바꾸고 hideBanner를 부른다' 테스트에 dirty true 단언과 '복원 뒤 file.new가 confirm을 부른다' 단언을 더한다.",
+          "reason": "명세는 복원한 문서를 아직 파일로 저장하지 않은 상태로 두라고 하지만, replaceDocument 계약(core/types.ts:425)이 dirty=false로 두고 dirty를 true로 만드는 수단은 히스토리 알림뿐이다. 그래서 복원 직후 메뉴 막대에 저장 안 됨 표시(*)가 없고, file.new·file.open이 확인 없이 진행되며, 1초 뒤 자동 저장이 새 문서로 기록을 덮어 복원한 작업이 사라진다(검증 P1). 소유 파일 안에서 고치는 방법 두 가지를 검토했지만 둘 다 쓸 수 없다. 아무것도 바꾸지 않는 명령을 history에 push하면 dirty는 true가 되지만, 눌러도 화면이 그대로인 실행 취소 단계가 하나 생긴다. file-actions 안에 '복원 뒤 저장 안 됨' 플래그를 두면 확인 대화상자만 해결되고, 메뉴 막대 표시처럼 store의 dirty를 읽는 곳은 그대로 틀린다."
+        },
+        {
+          "file": "_workspace/01_architect_plan.json",
+          "change": "app-main 명세 12단계를 바꾼다. 시작할 때 autosaveApi.read로 기록을 먼저 읽는다. 기록이 없으면 바로 autosaveApi.start를 부른다. 기록이 있으면 배너의 [복원]·[버리기]가 끝난 뒤(hideBanner 시점)에 start를 부른다. 이 항목(app-file-actions)의 소유 파일은 바꿀 필요가 없다.",
+          "reason": "검증 결과의 두 번째 major 지적(확인용 P11)이다. 배너는 모달이 아니라서 배너를 둔 채 편집하면 1초 뒤 현재 문서가 옛 기록을 덮어쓴다. 그 뒤 [복원]을 누르면 옛 작업 대신 방금 편집한 문서가 돌아온다. 계획 개정이 필요한 사항이라 설계 담당에게 함께 넘긴다."
+        }
+      ]
+    },
+    {
+      "id": "debug-hook",
+      "wave": "W4",
+      "rounds": 0,
+      "status": "skipped",
+      "reason": "의존 항목 미통과: tools-paint, tools-shape-select"
+    },
+    {
+      "id": "app-main",
+      "wave": "W5",
+      "rounds": 0,
+      "status": "skipped",
+      "reason": "의존 항목 미통과: tools-paint, tools-shape-select, app-file-actions, debug-hook"
+    }
+  ],
+  "gates": [
+    {
+      "wave_id": "W1",
+      "passed": true,
+      "typecheck_ok": true,
+      "tests_ok": true,
+      "build_ok": true,
+      "issues": [],
+      "rounds": 0
+    },
+    {
+      "wave_id": "W2",
+      "passed": true,
+      "typecheck_ok": true,
+      "tests_ok": true,
+      "build_ok": true,
+      "issues": [
+        {
+          "severity": "major",
+          "item_id": "tools-paint",
+          "file": "src/tools/pen.ts",
+          "problem": "게이트 대상이 아닌 항목(계약 변경 대기로 건너뜀): tools-paint가 소유한 파일 4개(src/tools/pen.ts, bucket.ts, eyedropper.ts, paint.test.ts)가 없다. `ls src/tools` 결과는 types.ts 하나뿐이다. 워크플로 기록(journal.jsonl)을 보면 이번 실행에서 '구현:tools-paint' 에이전트가 한 번도 실행되지 않았다. 의존 항목 core-raster가 '수정:core-raster#1'에서 status=blocked(계약 변경 요청)로 끝나 이 항목은 skipped 처리되었다. 그래서 verify.mjs가 통과했다는 결과는 이 항목의 코드를 전혀 포함하지 않는다. W4 debug-hook과 W5 app-main도 tools-paint에 의존하므로, 이번 실행에서는 그 두 항목도 건너뛰게 된다.",
+          "fix_hint": "게이트 수정 단계에서 이 파일들을 새로 만들지 않는다. 먼저 설계 담당이 core-raster의 계약 변경 요청을 처리해야 한다. 요청 내용은 대칭과 픽셀 퍼펙트를 함께 켰을 때 restore가 mirror 점을 되돌리는 문제로, tools-paint spec과 수용 기준 보강도 함께 요청되어 있다. 그 뒤 tools-paint를 항목 흐름(구현→검증)으로 다시 실행하고, W2 게이트를 한 번 더 돌린다."
+        },
+        {
+          "severity": "major",
+          "item_id": "tools-shape-select",
+          "file": "src/tools/shapes.ts",
+          "problem": "게이트 대상이 아닌 항목(계약 변경 대기로 건너뜀): tools-shape-select가 소유한 파일 4개(src/tools/shapes.ts, select.ts, shapes.test.ts, select.test.ts)가 없다. 이 항목도 core-raster가 blocked로 끝나 이번 실행에서 구현되지 않았다. 따라서 이번 게이트 통과에는 직선·사각형·타원·사각 선택·이동 도구 코드의 타입 검사와 테스트가 들어 있지 않다. W4 debug-hook과 W5 app-main이 이 항목에 의존한다.",
+          "fix_hint": "tools-paint와 같다. core-raster의 계약 변경이 끝난 뒤 tools-shape-select를 항목 흐름으로 다시 실행하고 W2 게이트를 다시 돌린다. 게이트 수정 단계에서 임시로 만들지 않는다."
+        },
+        {
+          "severity": "minor",
+          "file": "src/main.ts",
+          "problem": "build_ok=true는 W2 모듈을 검증하지 않는다. build.log에 '✓ 4 modules transformed'만 찍혀 있고, main.ts가 아직 W2 코드를 가져오지 않아 commands, store, export, project, palette-files, onion, renderer 가운데 어느 것도 번들에 들어가지 않았다. W2 코드의 정합성은 typecheck(tsconfig include: src, 오류 0건)와 테스트(17개 파일 388건 통과. W2 소유 테스트 6개 파일 포함)로만 확인했다.",
+          "fix_hint": "지금 고칠 것은 없다. 앱을 조립하는 W5 app-main 이후에 게이트를 실행하면 빌드가 W2 모듈까지 포함하는지 build.log의 모듈 수로 확인한다."
+        }
+      ],
+      "rounds": 0
+    },
+    {
+      "wave_id": "W3",
+      "passed": true,
+      "typecheck_ok": true,
+      "tests_ok": true,
+      "build_ok": true,
+      "issues": [],
+      "rounds": 0
+    },
+    {
+      "wave_id": "W4",
+      "passed": true,
+      "typecheck_ok": true,
+      "tests_ok": true,
+      "build_ok": true,
+      "issues": [
+        {
+          "severity": "major",
+          "item_id": "debug-hook",
+          "file": "src/debug/hook.ts",
+          "problem": "게이트 대상 항목 debug-hook이 소유한 파일 두 개(src/debug/hook.ts, src/debug/hook.test.ts)가 모두 없다. `ls src/debug` 결과는 types.ts 하나뿐이다. 워크플로 기록(journal.jsonl)에 '구현:debug-hook' 실행이 한 번도 없다. 이 항목은 depends_on에 tools-paint와 tools-shape-select가 있는데, 두 항목은 W2에서 core-raster가 계약 대기(blocked, createPixelPerfect(mirrorAxis2) 변경 요청)가 되면서 건너뛰어졌다. 그래서 src/tools에도 types.ts만 있다. 타입 검사·테스트·빌드는 이 파일들을 포함하지 않은 채 통과한 것이다. W5 app-main도 debug-hook에 의존하므로 같은 이유로 건너뛰어진다. 게이트 수정으로는 해결할 수 없다(소유 범위 밖의 의존 항목이 먼저 있어야 한다).",
+          "fix_hint": "오케스트레이터가 처리한다. 설계 담당이 core-raster의 계약 변경 요청(src/core/types.ts의 RasterApi.createPixelPerfect(mirrorAxis2) 추가)을 반영한 뒤 core-raster → tools-paint·tools-shape-select → debug-hook 순서로 다시 실행한다. debug-hook 구현 때 도구 팩토리 9개(pen.ts·bucket.ts·eyedropper.ts·shapes.ts·select.ts)가 있어야 hook.test.ts의 stroke 수용 기준을 검사할 수 있다."
+        },
+        {
+          "severity": "major",
+          "item_id": "app-file-actions",
+          "file": "src/app/file-actions.ts",
+          "line": 184,
+          "problem": "계약 변경 필요. app-file-actions 항목은 수정 1회차에서 blocked로 끝났고, 현재 코드에 미해결 지적이 남아 있다. autosave.restore는 file-actions.ts:184에서 hideBanner()만 부르고, store.replaceDocument(계약 core/types.ts:425, 구현 store.ts:251)가 dirty를 false로 두므로 복원 직후 문서가 저장된 상태로 표시된다. 그 결과 file.new·file.open이 확인 없이 진행되고 1초 뒤 자동 저장이 복원한 기록을 새 문서로 덮는다. 또한 계획의 app-main 12단계(autosaveApi.start 뒤 배너 표시)대로 조립하면 배너를 둔 채 편집했을 때 옛 기록이 덮인다. 테스트는 모두 통과하지만(src/app/file-actions.test.ts 33개) 명세 의도는 충족하지 않는다. 같은 회차의 minor 지적(획 도중 자동 저장)은 autosave.ts:39의 activeTransaction 검사로 고쳐졌고, 고치기 전 동작을 단언하는 확인용 테스트 _workspace/qa-probes/app-file-actions.probe.test.ts P2가 이제 실패하는 것으로 확인했다.",
+          "fix_hint": "설계 담당이 EditorStore에 markDirty(): void(dirty=true, keys {'dirty'} 알림, revision·히스토리 유지)를 추가하고 core-commands-store가 store.ts에 구현한다. 그 뒤 app-file-actions를 다시 실행해 file-actions.ts:184 hideBanner() 앞에서 store.markDirty()를 부르고, file-actions.test.ts의 restore 테스트에 dirty true와 '복원 뒤 file.new가 confirm을 부른다' 단언을 더한다. app-main 명세 12단계는 'autosaveApi.read 먼저, 기록이 없으면 바로 start, 있으면 [복원]·[버리기] 처리 뒤 start'로 바꾼다."
+        },
+        {
+          "severity": "minor",
+          "file": "src/main.ts",
+          "problem": "빌드 통과(build_ok)가 W4 코드를 검사하지 않는다. src/main.ts에 import가 하나도 없어 vite 빌드가 4개 모듈만 변환했다(_workspace/tmp/verify/build.log: '✓ 4 modules transformed.', 결과 JS 0.67 kB). keymap.ts·canvas-input.ts·file-actions.ts·browser-files.ts·autosave.ts는 tsc(tsconfig include ['src'])로만 검사되었다. main.ts는 앞 웨이브 스캐폴드 파일이고 W5 app-main이 조립할 대상이라 이번 웨이브 소유 항목이 없다.",
+          "fix_hint": "이번 웨이브에서 고칠 것은 없다. W5 app-main 게이트에서 빌드 로그의 변환 모듈 수가 W4 모듈을 포함하는지(수십 개 이상) 확인하고, 개발 서버에서 브라우저 수용 기준을 다시 확인한다."
+        }
+      ],
+      "rounds": 0
+    },
+    {
+      "wave_id": "W5",
+      "passed": false,
+      "skipped": true,
+      "reason": "이 웨이브에서 바뀐 파일이 없다"
+    }
+  ],
+  "stoppedAt": null,
+  "contractRequests": [
+    {
+      "item_id": "core-raster",
+      "requests": [
+        {
+          "file": "src/core/types.ts",
+          "change": "RasterApi.createPixelPerfect(): PixelPerfectFilter를 createPixelPerfect(mirrorAxis2: number | null): PixelPerfectFilter로 바꾼다. 주석: 'mirrorAxis2는 같은 획의 plot·restore에 넘기는 PlotOptions.mirrorAxis2와 같은 값이다. L자 모서리 b를 뺄 때, 새 점 c까지 넣은 뒤 남은 점에 b 또는 그 대칭 점 (mirrorAxis2 - b.x, b.y)가 있으면 remove를 null로 둔다.' PixelPerfectFilter.push 주석에도 '대칭을 켜면 remove는 restore(같은 PlotOptions)로 되돌려도 남은 점과 그 대칭 화소를 지우지 않는 점만 알린다. 그래서 획 결과는 언제나 points()를 한 번에 plot한 결과와 같다'를 더한다.",
+          "reason": "QA major 지적(raster.ts:242)이 그대로 재현된다. 8×4, mirrorAxis2 7에서 (3,0)→(4,0)→(4,1) 획을 add=plot, remove=restore로 처리하면 (3,1),(4,1)만 남는다. 기대값은 (3,0),(4,0),(3,1),(4,1)이다(_workspace/qa-probes/core-raster.probe.test.ts). 지금 계약의 createPixelPerfect()에는 인자가 없고 push는 Point만 받으며 restore는 획을 모르기 때문에, 필터도 restore도 대칭 축을 알 수 없다. 그러니 소유 파일 안에서는 고칠 방법이 없다. 변경안 (A)는 _workspace/tmp/core-raster-fixA/fixA.proto.test.ts로 시제품을 만들어 확인했다. 무작위 획 12000개(축 null·홀수·짝수, clip 있음·없음 6가지 조합)에서 불일치가 0건이었다. 판정할 때 c도 넣어야 한다. 이유: c가 mirror(b)인 경우가 있다. 예를 들어 axis2 7에서 (3,1)→(3,0)→(4,0)이면 b=(3,0)이고 c=(4,0)=mirror(b)라서 b는 칠한 채로 남아야 한다. 덧붙여, 매개변수가 없는 지금 구현도 바뀐 계약 타입에 그대로 대입되므로 타입 검사로는 미구현을 잡지 못한다. 계약을 바꾼 뒤 이 항목을 다시 실행해야 한다."
+        },
+        {
+          "file": "_workspace/01_architect_plan.json",
+          "change": "tools-paint spec의 펜·지우개 설명에 'rasterApi.createPixelPerfect(mirrorAxis2)를 PlotOptions와 같은 mirrorAxis2 값(down 시점 값으로 고정)으로 만든다'를 넣는다. 수용 기준에는 '대칭과 픽셀 퍼펙트를 켠 8×4 문서에서 (3,0)→(4,0)→(4,1) 획이면 (3,0),(4,0),(3,1),(4,1)이 칠해진다'를 더한다. core-raster 수용 기준에는 'createPixelPerfect(7)에 (3,0),(4,0),(4,1)을 넣고 add는 plot, remove는 restore(mirrorAxis2 7)로 처리하면 8×4 버퍼에서 (3,0),(4,0),(3,1),(4,1)이 칠해지고, (3,1),(3,0),(4,0)도 같은 네 화소다'와 'createPixelPerfect(null)은 지금 규칙과 같다'를 더한다.",
+          "reason": "계약 변경안 (A)를 소비하는 쪽과 검증 기준을 맞추기 위해서다. QA가 낸 대안 (B)는 계약은 그대로 두고 펜이 restore한 뒤 대칭 점을 다시 plot하게 하는 방식이다. 이 방식이면 펜과 지우개가 같은 보정 코드를 따로 가져야 하고, '획 결과 = points()를 칠한 결과'라는 조건이 두 모듈에 나뉜다. 그래서 (A)를 권한다. 어느 쪽으로 할지는 설계 담당이 정한다."
+        }
+      ]
+    },
+    {
+      "item_id": "app-file-actions",
+      "requests": [
+        {
+          "file": "src/core/types.ts",
+          "change": "EditorStore에 markDirty(): void를 추가한다. 동작: dirty가 이미 true면 아무것도 하지 않는다. false면 dirty=true로 바꾸고 { keys: {'dirty'}, doc: null, live: false }로 알린다. revision과 히스토리는 그대로 둔다. 구현은 src/core/store.ts(core-commands-store 소유)에 넣고 store.test.ts에 테스트를 더한다. 계약이 바뀌면 이 항목을 다시 실행해 file-actions.ts:184의 hideBanner() 앞에서 store.markDirty()를 부르고, 'autosave.restore는 저장된 문서로 바꾸고 hideBanner를 부른다' 테스트에 dirty true 단언과 '복원 뒤 file.new가 confirm을 부른다' 단언을 더한다.",
+          "reason": "명세는 복원한 문서를 아직 파일로 저장하지 않은 상태로 두라고 하지만, replaceDocument 계약(core/types.ts:425)이 dirty=false로 두고 dirty를 true로 만드는 수단은 히스토리 알림뿐이다. 그래서 복원 직후 메뉴 막대에 저장 안 됨 표시(*)가 없고, file.new·file.open이 확인 없이 진행되며, 1초 뒤 자동 저장이 새 문서로 기록을 덮어 복원한 작업이 사라진다(검증 P1). 소유 파일 안에서 고치는 방법 두 가지를 검토했지만 둘 다 쓸 수 없다. 아무것도 바꾸지 않는 명령을 history에 push하면 dirty는 true가 되지만, 눌러도 화면이 그대로인 실행 취소 단계가 하나 생긴다. file-actions 안에 '복원 뒤 저장 안 됨' 플래그를 두면 확인 대화상자만 해결되고, 메뉴 막대 표시처럼 store의 dirty를 읽는 곳은 그대로 틀린다."
+        },
+        {
+          "file": "_workspace/01_architect_plan.json",
+          "change": "app-main 명세 12단계를 바꾼다. 시작할 때 autosaveApi.read로 기록을 먼저 읽는다. 기록이 없으면 바로 autosaveApi.start를 부른다. 기록이 있으면 배너의 [복원]·[버리기]가 끝난 뒤(hideBanner 시점)에 start를 부른다. 이 항목(app-file-actions)의 소유 파일은 바꿀 필요가 없다.",
+          "reason": "검증 결과의 두 번째 major 지적(확인용 P11)이다. 배너는 모달이 아니라서 배너를 둔 채 편집하면 1초 뒤 현재 문서가 옛 기록을 덮어쓴다. 그 뒤 [복원]을 누르면 옛 작업 대신 방금 편집한 문서가 돌아온다. 계획 개정이 필요한 사항이라 설계 담당에게 함께 넘긴다."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "item_id": "core-fill-outline",
+  "status": "done",
+  "changed_files": [
+    "src/core/fill.ts",
+    "src/core/outline.ts",
+    "src/core/fill.test.ts",
+    "src/core/outline.test.ts"
+  ],
+  "self_check": {
+    "passed": true,
+    "output_tail": "타입 검사: 소유 파일 오류 0건 / 테스트 2 files, 35 passed / 결과: 통과"
+  },
+  "contract_change_requests": [],
+  "summary": "해석 선택 3가지: (1) 외곽선 painted는 값이 실제로 바뀐 화소 수(outline.ts:108 writeIfDifferent), painted>0이면 dirty가 null 아님. (2) clip이 캔버스 밖으로 걸치면 clip 안의 캔버스 밖 위치는 clipped에 셈. (3) replaceColor의 from==to는 {dirty:null,count:0}. 외곽선 판정은 호출 시점 알파>0 사본(outline.ts:80), clipped 계산(outline.ts:117), 연속 채우기 스캔라인+명시적 스택(fill.ts:77)."
+}

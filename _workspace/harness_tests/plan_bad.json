@@ -1,0 +1,14 @@
+{
+  "plan_revision": 0,
+  "contracts": ["src/core/types.ts"],
+  "features": [{"id": "F-x", "title": "x", "priority": "MVP", "items": []}, {"id": "F-y", "title": "y", "priority": "urgent", "items": ["nope"]}],
+  "waves": [
+    {"id": "W1", "items": [
+      {"id": "Core_A", "title": "a", "module": "core", "owns": ["src/core/a.ts"], "depends_on": [], "spec": "s", "acceptance": ["a"], "tests": []},
+      {"id": "core-b", "title": "b", "module": "widget", "owns": ["src/core/a.ts", "src/core/types.ts", "/abs/x.ts"], "depends_on": ["core-c"], "spec": "s", "acceptance": [], "tests": ["src/core/b.test.ts"]}
+    ]},
+    {"id": "W1", "items": [
+      {"id": "core-c", "title": "c", "module": "core", "owns": ["src/core/c.ts", "src/core/c.test.ts"], "depends_on": ["core-c"], "spec": "", "acceptance": ["a"], "tests": ["src/core/c.test.ts"]}
+    ]}
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "items": [
+    {
+      "id": "fix-canvas-pointer-mapping",
+      "wave": "R4-W1",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/render/renderer.ts",
+        "src/render/viewport.ts",
+        "src/render/pointer-mapping.test.ts"
+      ],
+      "summary": "N5 수정을 마쳤다. 계약은 바꾸지 않았다.\n\n(1) renderer.ts\n- canvasMetricsFor 순수 함수를 export했다(renderer.ts:85). 식은 계약 CanvasMetrics 주석을 따른다. left와 top은 E(가장자리)/dpr이다. cssWidth와 cssHeight는 max(0, E(오른쪽·아래) − E(왼쪽·위))/dpr이고, deviceWidth와 deviceHeight는 버퍼 크기다. dpr이 유한한 양수가 아니면 1로 본다.\n- 지역 상수 LAYOUT_UNITS_PER_DEVICE_PX를 지우고 './types'에서 가져온다.\n- metrics()는 `return canvasMetricsFor(canvas.getBoundingClientRect(), canvas.width, canvas.height, currentDpr());`만 남겼다(renderer.ts:314). currentDpr는 owner.defaultView의 devicePixelRatio를 읽고 창이 없으면 1을 돌려준다(renderer.ts:302). syncSize도 같은 함수를 쓴다.\n- 함수 순서는 syncSize(307) 다음 metrics(314)로 유지했다. deviceCanvasSize·syncCanvasSize·syncSize는 동작을 바꾸지 않았다. dpr 정규화를 normalizeDpr로, rect 가장자리 타입을 ClientEdges로 묶기만 했고 onion.test.ts는 그대로 통과한다.\n\n(2) viewport.ts\n- clientToDevice(viewport.ts:45)가 장치 좌표를 Math.round(d×64)/64로 맞춘다. clientToPixel과 zoomAt이 이 함수를 함께 쓴다.\n- pixelToClient·panBy·layout·fitZoom·stepZoom·scaleOf는 그대로 두었다.\n\n(3) 소비자 파일은 고치지 않았다.\n\n(4) pointer-mapping.test.ts\n- 테스트 12개다. 수용 기준 1~9와 11은 기준 문장을 테스트 이름으로 썼다. 실측 6가지 배율의 0행·0열 위치와 손으로 계산한 originX·originY를 표로 적었고, 줌 16·1의 모든 장치 화소 줄과 문서 바로 앞·뒤 줄을 행·열마다 포인터 위치 4가지로 검사한다(검사 13,920건).\n- 기준 밖으로 두 가지를 더 넣었다. 실측 6배율 모두 metrics × dpr이 스크린샷에서 잰 위치·버퍼 크기와 같은지 보는 테스트, 그리고 zoomAt 앵커 500.50001이 500.5와 같은 pan을 내는지 보는 테스트다.\n- 변이 검사 8개를 모두 잡았다(_workspace/tmp/r4-fix-mut/run.sh, src 사본에서 실행). 변이 내용: metrics에 rect 그대로, 격자 맞춤 제거, cssWidth=버퍼/dpr, 가장자리 내림, 가장자리 1/64 격자 없음, dpr 무시, zoomAt만 격자 없음, metrics 본문을 rect로 되돌림.\n- 수용 기준 10은 테스트 파일이 아니라 직접 실행해 확인했다. npm test 33파일 994개가 통과했고 typecheck 오류는 0건이다.\n\n(5) 브라우저 확인\n5180 서버가 새 코드를 내보내는 것을 확인한 뒤 실행했다. 결과는 _workspace/tmp/r4-fix-browser/에 있다.\n- r4-pointer-sweep(--dpr 1, --force-dsf 1·1.25·1.5·1.75·2): 6가지 모두 ok와 pass가 true다. 측정 dpr과 버퍼(880×639, 880×552, 1100×692, 1320×831, 1540×970, 1760×1104)가 설계 실측과 같다. 네 sweep 모두 edgeMismatch 0·centerMismatch 0이고 클릭 44개가 모두 ok, 콘솔·페이지 오류는 0이다.\n- qa-int-r1-sweep(5가지 배율): mode 'new' 결과가 모두 e0·c0이다.\n- qa-int-r1-sweep-zoom(5가지 배율 × 줌 1·2·4·8 × 행·열): 모두 e0·c0이다.\n- edgeclick(--dpr 1): hover가 (10,10)이고, (10,10)은 #ff0000, (10,9)는 #080808이다.\n- edgeclick-z1(--dpr 1): 세 결과 모두 hover y가 20이고 painted가 [[x,20]]이다.\n- qa-int-core는 --dpr 1과 --force-dsf 1.25 모두 41/41로 이전과 같다(B16 Space 끌기, B17-1 휠 앵커 포함). qa-int-clicks는 두 실행 모두 pass true, 불일치 0으로 이전과 같다.\n- 참고로 zsh에서 옵션 변수를 따옴표 없이 넘기면 단어로 나뉘지 않아 --force-dsf가 무시된다. 그래서 bash 스크립트(run.sh)로 실행하고 결과의 device_pixel_ratio로 배율이 적용됐는지 확인했다.",
+      "verdict": {
+        "item_id": "fix-canvas-pointer-mapping",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "canvasMetricsFor({left:120, top:39, right:1000, bottom:678.21875}, 880, 639, 1)는 {left:120, top:39, cssWidth:880, cssHeight:639, deviceWidth:880, deviceHeight:639}다",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:153 toEqual이 손으로 쓴 객체와 비교하고 통과한다(vitest --reporter=verbose 12/12 통과). 구현 renderer.ts:85-104가 left·top을 E/dpr로, cssWidth·cssHeight를 max(0, E(r)−E(l))/dpr로 만든다. 변이 M1(rect 그대로)에서 9건이 실패해 이 단언이 실제로 값을 가린다"
+          },
+          {
+            "criterion": "배율 1.25 실측 rect와 버퍼 1100×692로 canvasMetricsFor를 부르면 left, top, cssWidth, cssHeight × 1.25가 150, 49, 1100, 692다(오차 1e-9)",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:165-174, 기대값 150·49·1100·692는 실측 표(:66-77)에서 가져온 상수다. 추가로 :176이 6가지 배율 모두 left·top·크기 × dpr을 스크린샷 실측 col0·row0·버퍼와 대조한다. 변이 M4(가장자리 내림)·M5(1/64 격자 없음)·M6(dpr 무시)를 모두 잡았다"
+          },
+          {
+            "criterion": "canvasMetricsFor(같은 rect, 300, 150, 1)은 cssWidth 880, cssHeight 639, deviceWidth 300, deviceHeight 150이다(버퍼를 맞추기 전에는 상자 크기를 따른다)",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:185-194 toEqual 통과. 변이 M3(cssWidth = 버퍼/dpr)에서 이 테스트가 실패한다. QA 확인용 _workspace/qa-probes/fix-canvas-pointer-mapping.test.ts P4(버퍼 440×320, clientX 120+2i → 열 i)도 통과"
+          },
+          {
+            "criterion": "dpr이 0, -2, NaN이면 {left 0, top 0, cssWidth 320, cssHeight 241, ...}이고, 크기 0 캔버스(dpr 1.5)의 metrics로 layout·clientToPixel 결과가 유한하다",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:196-221 통과. 구현 renderer.ts:65-67 normalizeDpr가 유한한 양수가 아니면 1을 돌려주고, viewport.ts:34-36 scaleOf가 크기 0을 1:1로 본다(변경 없음)"
+          },
+          {
+            "criterion": "dpr 1 실측 캔버스, 32×32·줌 16에서 originY 63, clientToPixel(560,262).y=10, (560,261).y=9, 64×64·줌 1에서 (560,346).y=20",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:225-236 통과. 기대값은 손으로 적은 정수다. 수정 전 브라우저 결과 _workspace/tmp/qa-int/r1/edgeclick-dpr1.json은 hover y 9, 수정 후 QA 재실행 _workspace/tmp/qa-r4-fix-verify/edge-dpr1.json은 hover {x:10,y:10}"
+          },
+          {
+            "criterion": "배율 1.25·1.5·1.75·2 실측 캔버스에서 float32 포인터 좌표 네 사례의 clientToPixel 결과(4, 10, 0, 0)",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:238-251 통과. 손 계산을 다시 확인했다: 508−150=358=294+16×4, 377−58=319=159+160, 596−210=386=floor((1540−768)/2), 246−78=168=(1104−768)/2. 변이 M2(격자 맞춤 없음)·M10(격자 floor)에서 실패한다"
+          },
+          {
+            "criterion": "6가지 실측 캔버스 × 2조건의 모든 장치 화소 줄 B에서 네 포인터 위치 모두 clientToPixel이 floor((B − 실측 0행 − originY)/zoom)이다(열도 같다)",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:253-284 통과. 기대값은 실측 row0·col0(:41-114)과 손으로 적은 origin16·origin1이고, :261에서 layout 결과가 그 손 계산 origin과 같은지도 확인한다. 검사 수 6×580×4×2=27,840건을 :283이 단언한다. 문서 앞뒤 한 줄(k=−1, span)도 포함한다"
+          },
+          {
+            "criterion": "같은 12조건에서 pixelToClient(i, 크기−1−i) × dpr − 실측 0열·0행이 origin + (i+0.5)×zoom과 1e-6 안에서 같고 clientToPixel로 되돌리면 같은 화소다",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:286-313 통과(6×96=576건, :312). 기대 장치 좌표는 실측 col0·row0와 손 계산 origin으로 만든다"
+          },
+          {
+            "criterion": "metrics 1000×1000 1:1, layout zoom 1에서 clientToPixel(357.99999,0).x=358, (357.98,0).x=357",
+            "passed": true,
+            "evidence": "pointer-mapping.test.ts:319-330 통과(세로·음수 방향 포함). 구현 viewport.ts:45-48 clientToDevice가 Math.round(d×64)/64를 쓰고 :73-74에서 Math.floor한다. 변이 M9(ceil)·M10(floor)·M11(정수 반올림)을 모두 잡았다. QA 확인용 P3(357.99→357, 357.993→358)도 통과"
+          },
+          {
+            "criterion": "viewport.test.ts·onion.test.ts·input.test.ts·hook.test.ts·app.test.ts를 고치지 않은 상태에서 npm test 통과, typecheck 오류 0건",
+            "passed": true,
+            "evidence": "직접 실행: npm test → 'Test Files 33 passed (33), Tests 994 passed (994)'. npx tsc --noEmit -p tsconfig.json → 출력 없음, TSC_EXIT=0. 다섯 테스트 파일 수정 시각은 11:09~14:24로 계약 개정(types.ts 14:55)보다 앞서고, 14:55 이후 바뀐 src 파일은 owns 세 개(renderer.ts 15:23, viewport.ts 15:23, pointer-mapping.test.ts 15:25)뿐이다"
+          },
+          {
+            "criterion": "renderer.ts·viewport.ts에 LAYOUT_UNITS_PER_DEVICE_PX const 선언이 없고 './types'에서 import하며, metrics() 본문은 canvasMetricsFor(canvas.getBoundingClientRect(), canvas.width, canvas.height, …)를 돌려준다",
+            "passed": true,
+            "evidence": "grep: renderer.ts:11 'import { CANVAS_COLORS, CHECKER_CELL_PX, LAYOUT_UNITS_PER_DEVICE_PX } from './types';', viewport.ts:6 'import { LAYOUT_UNITS_PER_DEVICE_PX } from './types';', (const|let|var) 선언 검색 결과 0건(exit 1). renderer.ts:316 'return canvasMetricsFor(canvas.getBoundingClientRect(), canvas.width, canvas.height, currentDpr());'. syncSize(:307) 다음 metrics(:314) 순서 유지. 테스트 pointer-mapping.test.ts:353도 통과"
+          },
+          {
+            "criterion": "(브라우저) r4-pointer-sweep.mjs --dpr 1: ok true, result.pass true, 네 sweeps edge·center 0, clicks 모두 ok, 콘솔·페이지 오류 없음",
+            "passed": true,
+            "evidence": "QA가 5180 서버(새 코드 제공 확인: /src/render/renderer.ts에 canvasMetricsFor 있음)에서 직접 실행. _workspace/tmp/qa-r4-fix-verify/sweep-dpr1.json: ok=true dpr=1 pass=true clicks=44/44 ce=0 pe=0, row16·col16·row1·col1 모두 edge 0 center 0, uniform true"
+          },
+          {
+            "criterion": "(브라우저) --force-dsf 1·1.25·1.5·1.75·2 다섯 결과 모두 ok true, result.pass true, 오류 없음",
+            "passed": true,
+            "evidence": "_workspace/tmp/qa-r4-fix-verify/sweep-forcedsf{1,1.25,1.5,1.75,2}.json: 모두 ok=true pass=true clicks=44/44 ce=0 pe=0. 측정 dpr 1/1.25/1.5/1.75/2, 버퍼 880×552/1100×692/1320×831/1540×970/1760×1104, deviceEdge가 실측 표(39·120, 49·150, 58·180, 68·210, 78·240)와 같다"
+          },
+          {
+            "criterion": "(브라우저) qa-int-r1-sweep.mjs의 mode 'new'와 qa-int-r1-sweep-zoom.mjs 모든 결과의 edge·center 불일치 0(--dpr 1, --force-dsf 1.25·1.5·1.75·2)",
+            "passed": true,
+            "evidence": "_workspace/tmp/qa-r4-fix-verify/r1sweep-*.json 다섯 개 모두 new/row·new/col e0c0. r1zoom-*.json 다섯 개 모두 8개 결과(row·col × 줌 1·2·4·8) e0c0, ok true, 오류 0"
+          },
+          {
+            "criterion": "(브라우저) edgeclick --dpr 1: hover {10,10}, (10,10) #ff0000, (10,9) #080808. edgeclick-z1: 세 결과 모두 hover y 20, painted [[x,20]]",
+            "passed": true,
+            "evidence": "edge-dpr1.json: hover {x:10,y:10}, after {'10,9':'#080808','10,10':'#ff0000'}. edgez1-dpr1.json: x 10·32·50 모두 hover y 20, painted [[10,20]]·[[32,20]]·[[50,20]]. 수정 전 qa-int/r1 결과는 y 9·19였다"
+          },
+          {
+            "criterion": "(브라우저) qa-int-core.mjs·qa-int-clicks.mjs를 --dpr 1과 --force-dsf 1.25로 실행해도 실패 항목이 늘지 않는다",
+            "passed": true,
+            "evidence": "cmp-core.mjs로 기준선 _workspace/tmp/qa-int/r1/core-*.json과 비교: dpr 1 '이전 41/41 → 이번 41/41', 1.25 '이전 41/41 → 이번 41/41', 실패 0, 항목 차이 없음. B16-1~6(Space 끌기 포함)·B17-1(휠 줌 앵커) 통과. clicks-dpr1.json·clicks-forcedsf1.25.json pass=true, bad 모두 빈 배열"
+          },
+          {
+            "criterion": "계약 준수·owns 밖 변경 없음·픽셀 정확성 규칙(Math.floor, dpr·CSS 비율 반영)",
+            "passed": true,
+            "evidence": "계약 render/types.ts:40의 CanvasMetrics를 그대로 반환하고 owns 파일에 any·as 단언이 없다(grep 0건, 테스트의 as const만 있음). 소비자 canvas-input.ts:184-186·298·363, hook.ts:279-281, main.ts:389는 metrics()·viewportApi만 거쳐 수정 없이 맞는다. viewport.ts:73-74가 Math.floor를 쓰고 비율 deviceWidth/cssWidth가 syncSize 뒤 정확히 dpr이 된다(QA 확인용 P1: 7배율 × 2,000 rect 모두 통과). 설계 시제품 _workspace/tmp/r4/proto와 동작이 같다(diff는 함수 정리와 주석 차이뿐)"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/render/pointer-mapping.test.ts",
+            "line": 365,
+            "problem": "metrics()가 canvasMetricsFor에 넘기는 dpr의 출처를 단위 테스트가 확인하지 않는다. QA 변이 M12(renderer.ts:316의 currentDpr()를 1로 바꿈)가 pointer-mapping.test.ts 12개를 모두 통과했다. 수용 기준 11은 네 번째 인자를 '…'로 열어 두었고 --force-dsf 브라우저 검사가 이 회귀를 잡으므로 동작 결함은 아니다. 하지만 npm test만으로는 고배율에서 0.5 장치 화소 어긋나는 회귀를 막지 못한다",
+            "fix_hint": "pointer-mapping.test.ts:365의 정규식을 /return canvasMetricsFor\\(canvas\\.getBoundingClientRect\\(\\), canvas\\.width, canvas\\.height, currentDpr\\(\\)\\)/로 좁히고, currentDpr 본문이 owner.defaultView의 devicePixelRatio를 읽는지(syncSize와 같은 함수를 쓰는지)도 파일 검사에 넣는다"
+          }
+        ]
+      }
+    }
+  ],
+  "gates": [
+    {
+      "wave_id": "R4-W1",
+      "passed": true,
+      "typecheck_ok": true,
+      "tests_ok": true,
+      "build_ok": true,
+      "issues": [],
+      "rounds": 0
+    }
+  ],
+  "stoppedAt": null,
+  "contractRequests": []
+}

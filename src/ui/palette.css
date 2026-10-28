@@ -1,0 +1,128 @@
+/*
+ * 색 패널·팔레트 패널 요소의 배치.
+ * 공통 클래스(패널, 버튼, 입력칸, 견본, 체커보드, 켜짐, 오류)의 모양은 shell.css가 정하므로 여기서 다시 정하지 않는다.
+ * 색은 계약 UI_THEME_VARS의 변수만 쓰고, 변수 값은 정의하지 않는다(shellApi.mount가 문서 루트에 지정한다).
+ */
+
+/* 견본 안쪽 색 칸: 견본 전체를 덮는다. 반투명이면 견본의 체커보드가 비쳐 보인다 */
+.pxe-color-fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 색 패널: 견본 쌍·맞바꾸기 버튼 줄과 hex 입력 줄. 공통 줄 모양이 어떻든 가로 배치가 되도록 자기 클래스에 flex를 둔다 */
+.pxe-color-top,
+.pxe-color-field {
+  display: flex;
+  align-items: center;
+  gap: var(--pxe-gap);
+}
+
+/* 주 색 견본을 왼쪽 위, 보조 색 견본을 오른쪽 아래에 겹쳐 놓는다 */
+.pxe-color-pair {
+  position: relative;
+  flex: 0 0 auto;
+  width: 46px;
+  height: 46px;
+}
+
+.pxe-color-pair > .pxe-color-swatch {
+  position: absolute;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+}
+
+.pxe-color-pair > .pxe-color-swatch-primary {
+  left: 0;
+  top: 0;
+  z-index: 1;
+  /* 겹친 부분에서 두 견본의 경계가 보이도록 패널 바탕색 틈을 둔다 */
+  box-shadow: 0 0 0 2px var(--pxe-panel);
+}
+
+.pxe-color-pair > .pxe-color-swatch-secondary {
+  right: 0;
+  bottom: 0;
+}
+
+.pxe-color-field > .pxe-color-label {
+  flex: 0 0 4em;
+}
+
+.pxe-color-field > .pxe-color-hex {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 8em;
+  font-family: var(--pxe-mono);
+}
+
+.pxe-color-error {
+  margin: 2px 0 0 calc(4em + var(--pxe-gap));
+  color: var(--pxe-danger);
+  font-size: 11px;
+}
+
+/* 팔레트 패널: 20px 견본 8열 격자 */
+.pxe-palette-count {
+  margin-left: 0.5em;
+  color: var(--pxe-muted);
+  font-weight: normal;
+}
+
+.pxe-palette-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 20px);
+  grid-auto-rows: 20px;
+  gap: 2px;
+  margin: var(--pxe-gap) 0;
+}
+
+.pxe-palette-grid > .pxe-palette-swatch {
+  position: relative;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+/* 고른 견본: 공통 켜짐 모양이 색 칸에 가려지지 않도록 견본 바깥에 테두리를 둔다 */
+.pxe-palette-grid > .pxe-palette-swatch[aria-pressed='true'] {
+  z-index: 2;
+  outline: 2px solid var(--pxe-accent);
+  outline-offset: 1px;
+}
+
+/* 주 색·보조 색과 같은 견본 표시: 색 패널의 겹친 견본과 같은 자리(주 색 왼쪽 위, 보조 색 오른쪽 아래)에 삼각형을 그린다.
+   어떤 견본 색 위에서도 보이도록 밝은 삼각형에 어두운 테두리를 두른다 */
+.pxe-palette-mark {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.pxe-palette-mark-primary {
+  background: linear-gradient(135deg, var(--pxe-text) 0 5px, var(--pxe-bg) 5px 7px, transparent 7px);
+}
+
+.pxe-palette-mark-secondary {
+  background: linear-gradient(315deg, var(--pxe-muted) 0 5px, var(--pxe-bg) 5px 7px, transparent 7px);
+}
+
+.pxe-palette-hint {
+  margin: 0 0 var(--pxe-gap);
+  color: var(--pxe-muted);
+  font-size: 11px;
+}
+
+.pxe-palette-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pxe-gap);
+}

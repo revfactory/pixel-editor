@@ -1,0 +1,80 @@
+/*
+ * 미리보기·효과 패널의 요소 배치.
+ * 색·글꼴·간격은 계약 UI_THEME_VARS의 이름만 var()로 쓰고 값은 정의하지 않는다(shellApi.mount가 문서 루트에 지정한다).
+ * 버튼·입력칸·견본·패널 상자의 모양은 UI_CLASSES를 붙여 shell.css에서 얻는다.
+ */
+
+.pxe-preview-panel,
+.pxe-effects-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pxe-gap);
+}
+
+/* 캔버스가 상자보다 크면(큰 문서, 4x) 스크롤한다. 가운데 정렬은 캔버스의 auto 여백으로 해서
+   넘칠 때 왼쪽 위가 잘리지 않게 한다 */
+.pxe-preview-stage {
+  display: flex;
+  min-height: 72px;
+  max-height: 288px;
+  overflow: auto;
+  padding: var(--pxe-gap);
+  background: var(--pxe-canvas-bg);
+  border: 1px solid var(--pxe-border);
+  border-radius: var(--pxe-radius);
+}
+
+.pxe-preview-canvas {
+  display: block;
+  flex: none;
+  margin: auto;
+  image-rendering: pixelated;
+}
+
+.pxe-preview-controls,
+.pxe-effects-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pxe-gap);
+}
+
+.pxe-preview-label,
+.pxe-effects-label {
+  min-width: 3.5em;
+  color: var(--pxe-muted);
+}
+
+.pxe-preview-frame {
+  margin-left: auto;
+  font-family: var(--pxe-mono);
+  color: var(--pxe-muted);
+}
+
+.pxe-preview-hex,
+.pxe-effects-hex {
+  width: 7.5em;
+  font-family: var(--pxe-mono);
+}
+
+.pxe-effects-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pxe-gap);
+  padding-top: var(--pxe-gap);
+  border-top: 1px solid var(--pxe-border);
+}
+
+.pxe-effects-subtitle {
+  font-weight: 600;
+  color: var(--pxe-text);
+}
+
+.pxe-effects-field select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pxe-effects-apply {
+  align-self: flex-start;
+}

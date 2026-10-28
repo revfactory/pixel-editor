@@ -1,0 +1,348 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "planRevision": 2,
+  "maxFixRounds": 2,
+  "maxGateFixRounds": 1,
+  "fallbackAgentTypes": false,
+  "waves": [
+    {
+      "id": "W1",
+      "title": "core 기초와 화소 알고리즘",
+      "items": [
+        {
+          "id": "core-foundation",
+          "title": "색 변환·셀 버퍼·히스토리",
+          "owns": [
+            "src/core/color.ts",
+            "src/core/buffer.ts",
+            "src/core/history.ts",
+            "src/core/color.test.ts",
+            "src/core/buffer.test.ts",
+            "src/core/history.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "core-document",
+          "title": "문서 모델과 레이어 합성",
+          "owns": [
+            "src/core/document.ts",
+            "src/core/composite.ts",
+            "src/core/document.test.ts",
+            "src/core/composite.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "core-raster",
+          "title": "직선·도형·브러시·픽셀 퍼펙트·대칭",
+          "owns": [
+            "src/core/raster.ts",
+            "src/core/raster.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "io-png",
+          "title": "PNG 인코딩·디코딩과 base64",
+          "owns": [
+            "src/io/png.ts",
+            "src/io/base64.ts",
+            "src/io/png.test.ts",
+            "src/io/base64.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "render-viewport",
+          "title": "화면 좌표 변환과 줌 계산",
+          "owns": [
+            "src/render/viewport.ts",
+            "src/render/viewport.test.ts"
+          ],
+          "depends_on": []
+        }
+      ]
+    },
+    {
+      "id": "W2",
+      "title": "상태 저장소·도구·입출력·렌더러",
+      "items": [
+        {
+          "id": "core-commands-store",
+          "title": "구조 변경 명령과 편집 상태 저장소",
+          "owns": [
+            "src/core/commands.ts",
+            "src/core/store.ts",
+            "src/core/commands.test.ts",
+            "src/core/store.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document"
+          ]
+        },
+        {
+          "id": "tools-paint",
+          "title": "펜·지우개·채우기·스포이트 도구",
+          "owns": [
+            "src/tools/pen.ts",
+            "src/tools/bucket.ts",
+            "src/tools/eyedropper.ts",
+            "src/tools/paint.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-raster",
+            "core-fill-outline"
+          ]
+        },
+        {
+          "id": "tools-shape-select",
+          "title": "직선·사각형·타원·사각 선택·이동 도구",
+          "owns": [
+            "src/tools/shapes.ts",
+            "src/tools/select.ts",
+            "src/tools/shapes.test.ts",
+            "src/tools/select.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-raster"
+          ]
+        },
+        {
+          "id": "io-export",
+          "title": "PNG·스프라이트 시트·JSON 내보내기",
+          "owns": [
+            "src/io/export.ts",
+            "src/io/export.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "io-png"
+          ]
+        },
+        {
+          "id": "io-project-palette",
+          "title": "프로젝트 파일과 팔레트 파일",
+          "owns": [
+            "src/io/project.ts",
+            "src/io/palette-files.ts",
+            "src/io/project.test.ts",
+            "src/io/palette-files.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "io-png"
+          ]
+        },
+        {
+          "id": "render-canvas",
+          "title": "편집 캔버스 렌더러와 어니언 스킨",
+          "owns": [
+            "src/render/onion.ts",
+            "src/render/renderer.ts",
+            "src/render/onion.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "render-viewport"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W3",
+      "title": "액션 처리와 UI 패널",
+      "items": [
+        {
+          "id": "core-actions",
+          "title": "액션 처리기와 범위 효과 적용",
+          "owns": [
+            "src/core/actions.ts",
+            "src/core/effects.ts",
+            "src/core/actions.test.ts",
+            "src/core/effects.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-fill-outline",
+            "core-commands-store"
+          ]
+        },
+        {
+          "id": "ui-shell",
+          "title": "화면 틀·메뉴 막대·툴바·상태 표시줄",
+          "owns": [
+            "src/ui/shell.ts",
+            "src/ui/toolbar.ts",
+            "src/ui/statusbar.ts",
+            "src/ui/shell.css",
+            "src/ui/shell.test.ts"
+          ],
+          "depends_on": [
+            "core-document",
+            "core-commands-store"
+          ]
+        },
+        {
+          "id": "ui-color-palette",
+          "title": "색 패널과 팔레트 패널",
+          "owns": [
+            "src/ui/color-panel.ts",
+            "src/ui/palette-panel.ts",
+            "src/ui/palette.css",
+            "src/ui/palette-panel.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-commands-store"
+          ]
+        },
+        {
+          "id": "ui-layers-timeline",
+          "title": "레이어 패널과 타임라인",
+          "owns": [
+            "src/ui/layers-panel.ts",
+            "src/ui/timeline-panel.ts",
+            "src/ui/timeline.css",
+            "src/ui/timeline-panel.test.ts"
+          ],
+          "depends_on": [
+            "core-document",
+            "core-commands-store"
+          ]
+        },
+        {
+          "id": "ui-dialogs",
+          "title": "대화상자(확인·새 문서·내보내기)",
+          "owns": [
+            "src/ui/dialog.ts",
+            "src/ui/new-document-dialog.ts",
+            "src/ui/export-dialog.ts",
+            "src/ui/dialog.css",
+            "src/ui/dialogs.test.ts"
+          ],
+          "depends_on": [
+            "core-document",
+            "io-export"
+          ]
+        },
+        {
+          "id": "ui-preview-effects",
+          "title": "미리보기 패널과 효과 패널",
+          "owns": [
+            "src/ui/preview-panel.ts",
+            "src/ui/effects-panel.ts",
+            "src/ui/preview.css",
+            "src/ui/preview-effects.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-commands-store"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W4",
+      "title": "입력·파일 액션·디버그 훅",
+      "items": [
+        {
+          "id": "ui-input",
+          "title": "단축키와 캔버스 포인터 입력",
+          "owns": [
+            "src/ui/keymap.ts",
+            "src/ui/canvas-input.ts",
+            "src/ui/input.test.ts"
+          ],
+          "depends_on": [
+            "render-viewport",
+            "core-actions"
+          ]
+        },
+        {
+          "id": "app-file-actions",
+          "title": "파일 액션·브라우저 파일 입출력·자동 저장",
+          "owns": [
+            "src/app/file-actions.ts",
+            "src/app/browser-files.ts",
+            "src/app/autosave.ts",
+            "src/app/file-actions.test.ts"
+          ],
+          "depends_on": [
+            "core-document",
+            "core-commands-store",
+            "core-actions",
+            "io-export",
+            "io-project-palette",
+            "ui-dialogs"
+          ]
+        },
+        {
+          "id": "debug-hook",
+          "title": "개발 모드 디버그 훅 window.__pxe",
+          "owns": [
+            "src/debug/hook.ts",
+            "src/debug/hook.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-commands-store",
+            "core-actions",
+            "render-viewport",
+            "io-png",
+            "io-export",
+            "io-project-palette",
+            "tools-paint",
+            "tools-shape-select"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "앱 조립",
+      "items": [
+        {
+          "id": "app-main",
+          "title": "도구 등록부·디스패처·진입점 조립",
+          "owns": [
+            "src/main.ts",
+            "src/tools/registry.ts",
+            "src/app/dispatcher.ts",
+            "src/app/app.test.ts",
+            "index.html"
+          ],
+          "depends_on": [
+            "core-document",
+            "core-commands-store",
+            "core-actions",
+            "render-viewport",
+            "render-canvas",
+            "tools-paint",
+            "tools-shape-select",
+            "ui-shell",
+            "ui-color-palette",
+            "ui-layers-timeline",
+            "ui-dialogs",
+            "ui-preview-effects",
+            "ui-input",
+            "app-file-actions",
+            "debug-hook"
+          ]
+        }
+      ]
+    }
+  ]
+}

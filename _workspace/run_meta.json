@@ -1,0 +1,54 @@
+{
+  "runs": [
+    {
+      "run": 0,
+      "runId": "smoke-agent-tool",
+      "kind": "스모크 시험(Agent 도구로 core-fill-outline 한 항목)",
+      "result": "_workspace/02_workflow_result_r0-smoke.json",
+      "status": "done"
+    },
+    {
+      "run": 2,
+      "runId": "wf_1d108ee3-267",
+      "taskId": "wfauczoxl",
+      "args": "_workspace/02_workflow_args_r2.json",
+      "scriptPath": "/Users/robin/.claude/projects/-Users-robin-Downloads-pixel-editor/ff8e8e54-2080-42dc-8e34-6e11ef14c05b/workflows/scripts/pixel-editor-build-wf_1d108ee3-267.js",
+      "transcriptDir": "/Users/robin/.claude/projects/-Users-robin-Downloads-pixel-editor/ff8e8e54-2080-42dc-8e34-6e11ef14c05b/subagents/workflows/wf_1d108ee3-267",
+      "status": "done",
+      "result": "_workspace/02_workflow_result_r2.json",
+      "agents": 40,
+      "subagent_tokens": 5957484,
+      "duration_ms": 4740281,
+      "summary": "통과 15, 계약 대기 2(core-raster, app-file-actions), 건너뜀 4"
+    },
+    {
+      "run": 3,
+      "runId": "wf_98b4c4a4-44c",
+      "taskId": "wu0zgd7vh",
+      "args": "_workspace/02_workflow_args_r3.json",
+      "scriptPath": "/Users/robin/.claude/projects/-Users-robin-Downloads-pixel-editor/ff8e8e54-2080-42dc-8e34-6e11ef14c05b/workflows/scripts/pixel-editor-build-wf_98b4c4a4-44c.js",
+      "status": "done",
+      "result": "_workspace/02_workflow_result_r3.json",
+      "transcriptDir": "/Users/robin/.claude/projects/-Users-robin-Downloads-pixel-editor/ff8e8e54-2080-42dc-8e34-6e11ef14c05b/subagents/workflows/wf_98b4c4a4-44c",
+      "agents": 28,
+      "subagent_tokens": 3588366,
+      "duration_ms": 3901767,
+      "summary": "통과 12, 불합격 0, 계약 대기 0, 건너뜀 0. 게이트 4개 통과"
+    },
+    {
+      "run": 4,
+      "runId": "wf_1ba832f6-484",
+      "taskId": "wh6maworr",
+      "kind": "설계 개정 4 수정 항목(fix-canvas-pointer-mapping, 통합 검증 N5·N6)",
+      "args": "_workspace/02_workflow_args_r4.json",
+      "scriptPath": "/Users/robin/.claude/projects/-Users-robin-Downloads-pixel-editor/ff8e8e54-2080-42dc-8e34-6e11ef14c05b/workflows/scripts/pixel-editor-build-wf_1ba832f6-484.js",
+      "status": "done",
+      "result": "_workspace/02_workflow_result_r4.json",
+      "transcriptDir": "/Users/robin/.claude/projects/-Users-robin-Downloads-pixel-editor/ff8e8e54-2080-42dc-8e34-6e11ef14c05b/subagents/workflows/wf_1ba832f6-484",
+      "agents": 3,
+      "subagent_tokens": 381083,
+      "duration_ms": 2564861,
+      "summary": "통과 1(fix-canvas-pointer-mapping), 게이트 R4-W1 통과"
+    }
+  ]
+}

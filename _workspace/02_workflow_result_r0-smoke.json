@@ -1,0 +1,48 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "items": [
+    {
+      "id": "core-fill-outline",
+      "wave": "W1",
+      "status": "pass",
+      "rounds": 0,
+      "changed_files": [
+        "src/core/fill.ts",
+        "src/core/outline.ts",
+        "src/core/fill.test.ts",
+        "src/core/outline.test.ts"
+      ],
+      "summary": "스모크 시험: 워크플로 대신 Agent 도구로 구현·검증 단계를 한 번씩 실행",
+      "verdict": {
+        "item_id": "core-fill-outline",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "수용 기준 13개 + 계약·정확성·해석 3건",
+            "passed": true,
+            "evidence": "검증 담당 보고 원문은 _workspace/harness_tests/qa_core-fill-outline.md"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/core/outline.ts",
+            "line": 121,
+            "problem": "계약 변경 필요. 'clip 밖은 세지 않는다' 규칙과 selection이 문서 안으로 잘리는 불변 조건(types.ts:360)이 겹쳐, 선택 영역이 있으면(전체 선택 포함) clipped가 항상 0이라 잘림 경고가 나오지 않는다",
+            "fix_hint": "설계 담당이 정한다. 제안: 캔버스 밖 위치는 clip 검사 없이 센다. 테스트 outline.test.ts:244-265, OutlineResult.clipped 주석, 항목 명세를 함께 고친다"
+          },
+          {
+            "severity": "minor",
+            "file": "src/core/fill.ts",
+            "line": 45,
+            "problem": "계약 밖 색 값(예: r=300)이 들어오면 Uint8ClampedArray 저장값과 비교값이 달라 연속 채우기가 끝나지 않는다. 현재 소비자는 정수 색만 넘긴다",
+            "fix_hint": "비교 전에 색을 Uint8ClampedArray.of(...)로 저장값으로 바꾸거나 0~255 정수가 아니면 null"
+          }
+        ]
+      }
+    }
+  ],
+  "gates": [],
+  "stoppedAt": null,
+  "contractRequests": []
+}

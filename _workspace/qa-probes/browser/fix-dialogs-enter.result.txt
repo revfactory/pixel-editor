@@ -1,0 +1,139 @@
+{
+  "pngOpened": {
+    "dialogOpen": true,
+    "dialogs": 1,
+    "kind": "export-png",
+    "activeTag": "SELECT",
+    "activeField": "scale",
+    "frameNames": null,
+    "frameNamesAfterEngine": true,
+    "downloads": [],
+    "shortcutActions": [],
+    "windowKeydowns": [],
+    "running": true,
+    "last": null
+  },
+  "pngAfterEnter": {
+    "dialogOpen": false,
+    "dialogs": 0,
+    "kind": null,
+    "activeTag": "BUTTON",
+    "activeField": "opener",
+    "frameNames": null,
+    "frameNamesAfterEngine": false,
+    "downloads": [
+      "hero_run.png"
+    ],
+    "shortcutActions": [],
+    "windowKeydowns": [],
+    "running": false,
+    "last": {
+      "ok": true
+    }
+  },
+  "sheetOpened": {
+    "dialogOpen": true,
+    "dialogs": 1,
+    "kind": "export-sheet",
+    "activeTag": "SELECT",
+    "activeField": "layout",
+    "frameNames": "프레임 이름: hero_run 0.png ~ hero_run 5.png",
+    "frameNamesAfterEngine": true,
+    "downloads": [],
+    "shortcutActions": [],
+    "windowKeydowns": [],
+    "running": true,
+    "last": null
+  },
+  "sheetAfterEnter": {
+    "dialogOpen": false,
+    "dialogs": 0,
+    "kind": null,
+    "activeTag": "BUTTON",
+    "activeField": "opener",
+    "frameNames": null,
+    "frameNamesAfterEngine": false,
+    "downloads": [
+      "hero_run-sheet.png",
+      "hero_run-sheet.json"
+    ],
+    "shortcutActions": [],
+    "windowKeydowns": [],
+    "running": false,
+    "last": {
+      "ok": true
+    }
+  },
+  "cancelFocused": true,
+  "cancelOpened": {
+    "dialogOpen": true,
+    "dialogs": 1,
+    "kind": "export-png",
+    "activeTag": "BUTTON",
+    "activeField": "cancel",
+    "frameNames": null,
+    "frameNamesAfterEngine": true,
+    "downloads": [],
+    "shortcutActions": [],
+    "windowKeydowns": [],
+    "running": true,
+    "last": null
+  },
+  "cancelAfterEnter": {
+    "dialogOpen": false,
+    "dialogs": 0,
+    "kind": null,
+    "activeTag": "BUTTON",
+    "activeField": "opener",
+    "frameNames": null,
+    "frameNamesAfterEngine": false,
+    "downloads": [],
+    "shortcutActions": [],
+    "windowKeydowns": [],
+    "running": false,
+    "last": {
+      "ok": false,
+      "message": "취소했습니다"
+    }
+  },
+  "sheetCancelFocused": true,
+  "sheetCancelAfterEnter": {
+    "dialogOpen": false,
+    "dialogs": 0,
+    "kind": null,
+    "activeTag": "BUTTON",
+    "activeField": "opener",
+    "frameNames": null,
+    "frameNamesAfterEngine": false,
+    "downloads": [],
+    "shortcutActions": [],
+    "windowKeydowns": [],
+    "running": false,
+    "last": {
+      "ok": false,
+      "message": "취소했습니다"
+    }
+  },
+  "noDialogEnter": {
+    "dialogOpen": false,
+    "dialogs": 0,
+    "kind": null,
+    "activeTag": "BUTTON",
+    "activeField": "opener",
+    "frameNames": null,
+    "frameNamesAfterEngine": false,
+    "downloads": [],
+    "shortcutActions": [
+      "preview.togglePlay"
+    ],
+    "windowKeydowns": [
+      "Enter"
+    ],
+    "running": false,
+    "last": {
+      "ok": false,
+      "message": "취소했습니다"
+    }
+  },
+  "consoleErrors": []
+}

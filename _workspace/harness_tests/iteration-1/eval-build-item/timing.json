@@ -1,0 +1,10 @@
+{
+  "impl": {
+    "total_tokens": 139938,
+    "duration_ms": 471484
+  },
+  "verify": {
+    "total_tokens": 163966,
+    "duration_ms": 389691
+  }
+}

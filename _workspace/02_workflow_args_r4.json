@@ -1,0 +1,31 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "planRevision": 4,
+  "maxFixRounds": 2,
+  "maxGateFixRounds": 1,
+  "fallbackAgentTypes": false,
+  "waves": [
+    {
+      "id": "R4-W1",
+      "title": "개정 4: 편집 캔버스 포인터 좌표 수정(통합 검증 N5·N6)",
+      "items": [
+        {
+          "id": "fix-canvas-pointer-mapping",
+          "title": "편집 캔버스 포인터 좌표를 브라우저가 그린 장치 화소 위치에 맞춤(통합 검증 N5·N6)",
+          "owns": [
+            "src/render/renderer.ts",
+            "src/render/viewport.ts",
+            "src/render/pointer-mapping.test.ts"
+          ],
+          "depends_on": [
+            "render-viewport",
+            "render-canvas",
+            "ui-input",
+            "debug-hook",
+            "app-main"
+          ]
+        }
+      ]
+    }
+  ]
+}

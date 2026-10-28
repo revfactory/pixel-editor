@@ -1,0 +1,230 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "planRevision": 3,
+  "maxFixRounds": 2,
+  "maxGateFixRounds": 1,
+  "fallbackAgentTypes": false,
+  "waves": [
+    {
+      "id": "R3-W1",
+      "title": "개정 3: 계약 대기 항목 재실행과 core·io 수정(타입 검사 복구)",
+      "items": [
+        {
+          "id": "core-raster",
+          "title": "직선·도형·브러시·픽셀 퍼펙트·대칭",
+          "owns": [
+            "src/core/raster.ts",
+            "src/core/raster.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "fix-store-mark-dirty",
+          "title": "저장소 markDirty(복원 문서 저장 안 됨 표시)",
+          "owns": [
+            "src/core/store.ts",
+            "src/core/store.test.ts"
+          ],
+          "depends_on": [
+            "core-commands-store",
+            "core-foundation",
+            "core-document"
+          ]
+        },
+        {
+          "id": "fix-outline-clipped",
+          "title": "선택 영역이 있을 때 외곽선 잘림 수 세기",
+          "owns": [
+            "src/core/outline.ts",
+            "src/core/outline.test.ts"
+          ],
+          "depends_on": [
+            "core-fill-outline"
+          ]
+        },
+        {
+          "id": "fix-io-filenames",
+          "title": "파일 이름 줄기 규칙(예약 문자 거르기)",
+          "owns": [
+            "src/io/filename.ts",
+            "src/io/filename.test.ts",
+            "src/io/export.ts",
+            "src/io/export.test.ts",
+            "src/io/project.ts",
+            "src/io/project.test.ts"
+          ],
+          "depends_on": [
+            "io-export",
+            "io-project-palette",
+            "io-png",
+            "core-foundation",
+            "core-document"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R3-W2",
+      "title": "개정 3: 도구·파일 액션과 UI 수정",
+      "items": [
+        {
+          "id": "tools-paint",
+          "title": "펜·지우개·채우기·스포이트 도구",
+          "owns": [
+            "src/tools/pen.ts",
+            "src/tools/bucket.ts",
+            "src/tools/eyedropper.ts",
+            "src/tools/paint.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-raster",
+            "core-fill-outline"
+          ]
+        },
+        {
+          "id": "tools-shape-select",
+          "title": "직선·사각형·타원·사각 선택·이동 도구",
+          "owns": [
+            "src/tools/shapes.ts",
+            "src/tools/select.ts",
+            "src/tools/shapes.test.ts",
+            "src/tools/select.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-raster"
+          ]
+        },
+        {
+          "id": "app-file-actions",
+          "title": "파일 액션·브라우저 파일 입출력·자동 저장",
+          "owns": [
+            "src/app/file-actions.ts",
+            "src/app/browser-files.ts",
+            "src/app/autosave.ts",
+            "src/app/file-actions.test.ts"
+          ],
+          "depends_on": [
+            "core-document",
+            "core-commands-store",
+            "core-actions",
+            "io-export",
+            "io-project-palette",
+            "ui-dialogs",
+            "fix-store-mark-dirty",
+            "fix-io-filenames"
+          ]
+        },
+        {
+          "id": "fix-preview-dpr",
+          "title": "미리보기 CSS 크기(정수가 아닌 devicePixelRatio)와 hex 입력칸 정규화",
+          "owns": [
+            "src/ui/preview-panel.ts",
+            "src/ui/effects-panel.ts",
+            "src/ui/preview-effects.test.ts"
+          ],
+          "depends_on": [
+            "ui-preview-effects",
+            "core-commands-store",
+            "core-foundation",
+            "core-document"
+          ]
+        },
+        {
+          "id": "fix-panel-focus",
+          "title": "레이어·타임라인 컨트롤의 마우스 조작 뒤 초점 해제",
+          "owns": [
+            "src/ui/layers-panel.ts",
+            "src/ui/timeline-panel.ts",
+            "src/ui/timeline-panel.test.ts"
+          ],
+          "depends_on": [
+            "ui-layers-timeline",
+            "core-commands-store",
+            "core-document"
+          ]
+        },
+        {
+          "id": "fix-dialogs-enter-phaser",
+          "title": "내보내기 대화상자 Enter 확인과 Phaser 안내",
+          "owns": [
+            "src/ui/dialog.ts",
+            "src/ui/export-dialog.ts",
+            "src/ui/dialogs.test.ts"
+          ],
+          "depends_on": [
+            "ui-dialogs",
+            "fix-io-filenames",
+            "core-document"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R3-W3",
+      "title": "개정 3: 디버그 훅",
+      "items": [
+        {
+          "id": "debug-hook",
+          "title": "개발 모드 디버그 훅 window.__pxe",
+          "owns": [
+            "src/debug/hook.ts",
+            "src/debug/hook.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation",
+            "core-document",
+            "core-commands-store",
+            "core-actions",
+            "render-viewport",
+            "io-png",
+            "io-export",
+            "io-project-palette",
+            "tools-paint",
+            "tools-shape-select",
+            "fix-store-mark-dirty",
+            "fix-io-filenames"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "W5",
+      "title": "앱 조립(개정 3: 모든 수정 항목 뒤로 옮김)",
+      "items": [
+        {
+          "id": "app-main",
+          "title": "도구 등록부·디스패처·진입점 조립",
+          "owns": [
+            "src/main.ts",
+            "src/tools/registry.ts",
+            "src/app/dispatcher.ts",
+            "src/app/app.test.ts",
+            "index.html"
+          ],
+          "depends_on": [
+            "core-document",
+            "core-commands-store",
+            "core-actions",
+            "render-viewport",
+            "render-canvas",
+            "tools-paint",
+            "tools-shape-select",
+            "ui-shell",
+            "ui-color-palette",
+            "ui-layers-timeline",
+            "ui-dialogs",
+            "ui-preview-effects",
+            "ui-input",
+            "app-file-actions",
+            "debug-hook",
+            "fix-store-mark-dirty"
+          ]
+        }
+      ]
+    }
+  ]
+}

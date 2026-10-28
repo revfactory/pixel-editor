@@ -1,0 +1,150 @@
+/* 대화상자 배치(ui-dialogs).
+   색은 계약 UI_THEME_VARS의 var(--pxe-…)만 쓰고 변수 값은 정의하지 않는다(값은 shellApi.mount가 문서 루트에 지정한다).
+   버튼·입력칸·경고 상자 모양은 UI_CLASSES(shell.css)가 정하므로 여기서는 배치만 정한다. */
+
+.pxe-dialog-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+/* 배경 막. 반투명 색 대신 테마 배경색에 opacity를 걸어 계약 변수만 쓴다 */
+.pxe-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--pxe-bg);
+  opacity: 0.72;
+}
+
+.pxe-dialog {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--pxe-gap) * 2);
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px;
+  background: var(--pxe-panel);
+  color: var(--pxe-text);
+  border: 1px solid var(--pxe-border);
+  border-radius: var(--pxe-radius);
+  font-family: var(--pxe-font);
+  font-size: var(--pxe-font-size);
+}
+
+.pxe-dialog-title {
+  margin: 0;
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.pxe-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pxe-gap);
+}
+
+.pxe-dialog-message {
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.pxe-dialog-field {
+  display: flex;
+  align-items: center;
+  gap: var(--pxe-gap);
+}
+
+.pxe-dialog-label {
+  min-width: 4.5em;
+  color: var(--pxe-muted);
+}
+
+.pxe-dialog-suffix {
+  color: var(--pxe-muted);
+}
+
+.pxe-dialog-field input[type='number'] {
+  width: 6em;
+}
+
+.pxe-dialog-field input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.pxe-dialog-presets,
+.pxe-dialog-size-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pxe-gap);
+}
+
+.pxe-dialog-note {
+  margin: 0;
+  color: var(--pxe-muted);
+}
+
+.pxe-dialog-error {
+  margin: 0;
+  color: var(--pxe-danger);
+}
+
+.pxe-dialog-error[hidden] {
+  display: none;
+}
+
+.pxe-dialog-result {
+  display: flex;
+  align-items: center;
+  gap: var(--pxe-gap);
+  margin: 0;
+}
+
+.pxe-dialog-size {
+  font-family: var(--pxe-mono);
+  color: var(--pxe-text);
+}
+
+.pxe-dialog-engines summary {
+  cursor: pointer;
+  color: var(--pxe-muted);
+}
+
+.pxe-dialog-engines table {
+  width: 100%;
+  margin-top: var(--pxe-gap);
+  border-collapse: collapse;
+}
+
+.pxe-dialog-engines th,
+.pxe-dialog-engines td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--pxe-border);
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.pxe-dialog-engines th[scope='row'] {
+  white-space: nowrap;
+}
+
+.pxe-dialog-engines .pxe-dialog-note {
+  margin-top: var(--pxe-gap);
+}
+
+.pxe-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--pxe-gap);
+}

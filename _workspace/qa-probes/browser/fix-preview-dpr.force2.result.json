@@ -1,0 +1,47 @@
+{
+ "dsf": 2,
+ "rows": [
+  {
+   "scale": 2,
+   "dpr": 2,
+   "styleW": "64px",
+   "rectW": 64,
+   "ratioW": 2,
+   "ratioH": 2,
+   "cols": {
+    "imgW": 2560,
+    "shotScale": 2,
+    "colorRuns": 32,
+    "widths": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4"
+   }
+  },
+  {
+   "scale": 1,
+   "dpr": 2,
+   "styleW": "32px",
+   "rectW": 32,
+   "ratioW": 2,
+   "ratioH": 2,
+   "cols": {
+    "imgW": 2560,
+    "shotScale": 2,
+    "colorRuns": 32,
+    "widths": "2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2"
+   }
+  },
+  {
+   "scale": 4,
+   "dpr": 2,
+   "styleW": "128px",
+   "rectW": 128,
+   "ratioW": 2,
+   "ratioH": 2,
+   "cols": {
+    "imgW": 2560,
+    "shotScale": 2,
+    "colorRuns": 32,
+    "widths": "8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8"
+   }
+  }
+ ]
+}

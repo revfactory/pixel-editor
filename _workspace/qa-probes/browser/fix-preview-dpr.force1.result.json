@@ -1,0 +1,47 @@
+{
+ "dsf": 1,
+ "rows": [
+  {
+   "scale": 2,
+   "dpr": 1,
+   "styleW": "64px",
+   "rectW": 64,
+   "ratioW": 1,
+   "ratioH": 1,
+   "cols": {
+    "imgW": 1280,
+    "shotScale": 1,
+    "colorRuns": 32,
+    "widths": "2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2"
+   }
+  },
+  {
+   "scale": 1,
+   "dpr": 1,
+   "styleW": "32px",
+   "rectW": 32,
+   "ratioW": 1,
+   "ratioH": 1,
+   "cols": {
+    "imgW": 1280,
+    "shotScale": 1,
+    "colorRuns": 32,
+    "widths": "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1"
+   }
+  },
+  {
+   "scale": 4,
+   "dpr": 1,
+   "styleW": "128px",
+   "rectW": 128,
+   "ratioW": 1,
+   "ratioH": 1,
+   "cols": {
+    "imgW": 1280,
+    "shotScale": 1,
+    "colorRuns": 32,
+    "widths": "4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4"
+   }
+  }
+ ]
+}

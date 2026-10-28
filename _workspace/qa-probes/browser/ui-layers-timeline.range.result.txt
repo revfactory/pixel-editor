@@ -1,0 +1,2 @@
+슬라이더 클릭 뒤: opacity=0.5, undoDepth=1, focus=INPUT.pxe-layer-opacity-range
+ArrowRight 2번 뒤: opacity=0.52, undoDepth=3, focus=INPUT.pxe-layer-opacity-range, windowKeys=ArrowRight@INPUT,ArrowRight@INPUT
