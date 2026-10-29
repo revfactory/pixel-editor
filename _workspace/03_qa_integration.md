@@ -1,593 +1,236 @@
 # 통합 검증 결과
 
-- 검증: qa-inspector, 2026-10-14
-- 대상: 계획 개정 3(`_workspace/01_architect_plan.json`, 28개 항목 모두 통과 상태)
-- 이전 통합 검증 보고서: 없음(첫 통합 검증)
-- 확인용 파일: 브라우저 시나리오 `_workspace/qa-probes/browser/qa-int-*.mjs` 12개, Node 확인용 테스트 `_workspace/qa-probes/qa-int-boundaries.probe.test.ts`, `_workspace/qa-probes/qa-int-tags.probe.test.ts`, 실행 결과 JSON `_workspace/tmp/qa-int/`
+- 대상: 계획 개정 6(`_workspace/01_architect_plan.json`, 항목 56개 모두 pass, `_workspace/02_build_status.json` 기준). 개정 6은 개정 5 통합 검증의 N7·N8(major), B42·N9·N4(minor)와 MCP 검토 문제 1\~4를 고치는 수정 항목 12개(R6-W1\~R6-W3)다.
+- 검증일: 2026-10-28. 이전 판(개정 5 시점): `_workspace/tmp/r5-reports/03_qa_integration.md`.
+- 실행 환경
+  - 메인 개발 서버 5180(PID 20200)은 건드리지 않았다. 설계자 자료 `r6-run.sh`(midstroke·autosave·transfer)는 지시대로 5180과 브리지 5199로 실행했다. 실행 전 5199가 비어 있음을 확인했고, 스크립트의 잠금 폴더가 동시 실행을 막았다.
+  - 그 밖의 실시간 실험(개정 5 재현 자료 재실행 일부, 새 확인 자료)은 직접 띄운 개발 서버 5181(`PXE_MCP_PORT=5198`, PID 8296)과 브리지 5198로 했다. 같은 시각에 UX·MCP 검토 담당이 5180 탭을 열고 있어, 5199로 실행한 `qa-int-r5-transfer` 재실행에서 다른 담당의 탭이 내 브리지에 함께 붙은 것을 보았기 때문이다(참고 3번).
+  - 끝난 뒤 PID 8296만 껐고, `lsof`로 5181·5197·5198에 대기 중인 프로세스가 없고 내가 띄운 `src/mcp/server.ts` 프로세스가 남지 않았음을 확인했다. 소스 파일은 고치지 않았다.
+- 확인용 자료(이번에 만든 것)
+  - `_workspace/qa-probes/mcp-int/qa-r6-pair.sh`: MCP 호출 목록과 브라우저 시나리오 한 쌍을 실행한다(포트·주소를 환경 변수로 바꿀 수 있고 `r6-run.sh`와 같은 잠금을 쓴다)
+  - `_workspace/qa-probes/browser/qa-int-r6-other.mjs` + `mcp-int/calls-r6-other.json`: r6-midstroke가 다루지 않는 쓰기 경로 4개(draw_stroke, layer_edit add, project_save, 이동 도구 중 draw_pixel_map)의 사람 조작 대기
+  - `_workspace/qa-probes/browser/qa-int-r6-dialog.mjs` + `mcp-int/calls-r6-dialog.json`: 새 문서 대화상자가 열린 동안 Claude가 그린 작업(N10)
+  - `_workspace/qa-probes/mcp-int/ws-origin-v2.mjs` + `calls-origin-v2.json`: Origin 검사와 개정 5 탭(hookVersion 2) 거부
+  - `_workspace/qa-probes/mcp-int/calls-r6-n4.json`: 팔레트 이름 줄기(N4)와 팔레트 중복 규칙(헤드리스)
+  - `_workspace/qa-probes/browser/qa-int-r6-n3.mjs`: 이전 minor N3 재확인
+  - 결과: `_workspace/tmp/qa-int-r6/`(verify, runs/, pairs/, edgeclick, core-dpr1 등), 스크린샷 `_workspace/tmp/ux/qa-int-r6-*.png`
 
 ## 요약
 
 | 구분 | 통과 | 실패 | 미확인 |
 | --- | --- | --- | --- |
-| 실행 검사(타입 검사·테스트·빌드) | 3 | 0 | 0 |
-| 모듈 경계(아키텍처 B1~B37 37개 + 새로 확인한 경계 4개) | 37 | 4 | 0 |
-| 스킬 필수 경계 8개 | 8 | 0 | 0 |
-| 명세 MVP 기능 25개(UI 진입점·액션·테스트) | 25 | 0 | 0 |
-| 계획의 `(브라우저)` 수용 기준 53개 | 53 | 0 | 0 |
+| 아키텍처 경계 B1\~B52 | 52 | 0 | 0 |
+| 스킬 필수 경계 10개(MCP 경계 2개 포함) | 10 | 0 | 0 |
+| 추가 경계 N1\~N10 | 7(N1·N4·N5·N6·N7·N8·N9) | 3(N2·N3 이전부터, N10 새로 찾음, 모두 minor) | 0 |
+| 개정 6 `(브라우저)` 수용 기준 22개 | 22 | 0 | 0 |
+| 개정 6 MVP 기능(F-mcp-live-safety)과 개정 6으로 기준이 바뀐 기능 3개의 진입점·액션·테스트 | 4 | 0 | 0 |
 
-새로 찾은 문제는 4건이다. blocker 0건, major 1건, minor 3건이다.
+문제: blocker 0, major 0, minor 3(새로 찾은 1건 N10, 이전부터 이어진 2건 N2·N3).
 
-**출시 판단: major 1건을 고친 뒤 출시한다.** 셀 데이터, 내보낸 PNG·JSON, 프로젝트 파일, 자동 저장, 실행 취소 단위, 클릭 좌표는 모두 통과했다. 남은 major는 화면 배율 125%(Windows 디스플레이 배율 설정에서 고를 수 있는 값)에서 편집 캔버스의 문서 한 행이 다른 행보다 1 장치 화소 낮게 그려지는 표시 결함이다. 데이터에는 영향이 없지만 `pixel-art-domain` 1절 "화면 확대는 정수 배율" 규칙을 어기고, 고치는 범위가 `src/render/renderer.ts` 두 줄이라 출시 전에 고치는 편이 맞다.
+**출시 판단: 출시 가능.** blocker·major가 없다.
 
-- 개정 3에서 고친 지적 6건(외곽선 잘림 수, io 파일 이름, 미리보기 dpr, 패널 초점, 내보내기 Enter·Phaser 안내, markDirty)은 모두 실제로 고쳐졌다.
-- `02_contract_notes_r2.md`의 계약 지적 7건도 모두 해결됐다.
-- UX 검토 보고서(`_workspace/03_reviewer_ux_report.md`)의 minor 6건 중 1건(효과 패널 select 초점)은 이번 문제 N3와 같은 증상이다. 나머지 5건은 이 보고서에서 다시 세지 않는다.
+- 개정 5의 major 2건이 모두 해소되었다. 사람이 펜·도형·이동 도구로 누르고 있거나 화면을 끄는 동안 온 Claude의 쓰기 호출(draw_pixel_map, draw_stroke, layer_edit, project_save)은 손을 뗀 뒤 32\~67ms 안에 실행되고 사람의 작업은 그대로 남는다(N7). 10초 동안 누르면 Claude 호출은 8007ms에 "그리는 중" 문구로 끝나고 아무것도 칠하지 않는다. 자동 저장 기록이 없는 탭에서 `autosave_resolve`는 1ms 만에 배너 문구로 실패하고 대화상자가 뜨지 않는다(N8).
+- minor B42·N9·N4도 해소되었다. 개정 5 재현 자료를 그대로 다시 돌린 결과가 고친 동작과 맞다(이전 문제 표).
+- 새로 찾은 N10은 사람이 "새 문서" 대화상자(또는 열기 파일 선택 창)를 연 동안 Claude가 그린 작업이 사람이 확인을 누를 때 저장 안 됨 확인 없이 지워지고 실행 취소로도 돌아오지 않는 문제다. 사람이 문서를 바꾸겠다고 고른 경우에만 생기고 사람의 작업은 잃지 않으므로 minor로 둔다. 계약 변경 없이 `src/app/file-actions.ts` 안에서 고칠 수 있다.
+
+## 이전 문제의 현재 상태
+
+| 이전 문제 | 심각도 | 상태 | 재현 자료 다시 실행 결과(근거) |
+| --- | --- | --- | --- |
+| N7 실시간 탭에서 사람 획 도중 MCP 그리기가 사람 획을 지움 | major | 해소 | `bash _workspace/qa-probes/mcp/r6-run.sh midstroke` 종료 코드 0, 5개 묶음(humanSafe·queued·struct·read·file) 판정 실패 0(`_workspace/tmp/qa-int-r6/runs/midstroke.out`). M02 `draw_pixel_map`은 1589ms 기다린 뒤 성공, 브라우저 `applyMs` 67, 최종 셀에 사람 획 9화소(`.AAAAA` + 세로 4화소)와 MCP 2×2(`JJ`)가 함께 있고 `undoDepth` 0 → 2, `edit_undo` 한 번 뒤 사람 획만 남음. H01(10초 누름)은 8007ms에 `BRIDGE_BUSY_MESSAGE`. 개정 5 자료 `qa-int-r5-midstroke.mjs`는 버튼을 누른 채 MCP 화소가 칠해지기를 기다리므로 고친 동작에서는 끝나지 않는다. 결정 D70(아키텍처 13-6절 6)대로 같은 조작의 r6-midstroke로 판정했다. 추가로 `qa-int-r6-other.mjs`에서 draw_stroke·layer_edit add(획을 끝내는 액션)·project_save·이동 도구 끌기 중 draw_pixel_map도 모두 기다렸다가 실행됨(아래 B49) |
+| N8 `autosave_resolve` 실패 시 모달 대화상자와 10초 시간 초과 | major | 해소 | 개정 5 자료를 그대로 실행(`qa-r6-pair.sh calls-autosave.json qa-int-r5-autosave.mjs`, 5180·5199): 브라우저 `aMs` 257, `dialogsDuringA`·`dialogsAfterA`·`dialogsB` 빈 배열, `restored.px` `#c808f8`, `bannerAfter.hidden` true. 세션 A01 1ms, 문구 "자동 저장 복원 배너가 떠 있지 않아 …"(‘응답하지 않았다’ 없음). `r6-run.sh autosave` 6개 묶음 판정 실패 0. 기록 없는 탭의 훅 `run({type:'autosave.restore'})`도 0ms에 ok false, 대화상자 0(`hookA`) |
+| B42 대상 바뀐 첫 호출이 실패하면 `targetSwitched` 누락 | minor | 해소 | `npx vitest run _workspace/qa-probes/qa-int-r5-switched.probe.test.ts`: 8개 모두 통과(개정 5에서 실패한 7개 포함). 각 도구 `failedHasSwitched` true, 다음 호출 `nextHasSwitched` false(`_workspace/tmp/qa-int-r6/r5-switched-verbose.txt`). 개정 6에서 더한 탭 바뀜 알림도 실제로 온다: r6-autosave의 "B 단계 대기"·"C 단계 대기"(탭 새로 고침, 탭 번호 2 → 3 → 4) 결과에 "다른 브라우저 탭(…)이 연결되어 …" |
+| N9 `editor_target {transfer:true}`가 저장 안 한 탭 문서를 덮어씀 | minor | 해소 | `r6-run.sh transfer` 종료 코드 0(refused·discard). T04 거부 문구에 `TARGET_TRANSFER_DIRTY_MESSAGE`와 `discard: true` 안내, 탭 문서 `user-work` 16×16·`#080808` 8화소·`undoDepth` 2 그대로, T05 모드 headless 유지. T09 `discard: true`로 옮긴 뒤 탭 `dirty` true. 개정 5 자료 `qa-int-r5-transfer.mjs` 재실행: T08이 같은 문구로 거부되어 모드가 headless로 남고, 그래서 T11 알림이 헤드리스로 가 브라우저 쪽이 시간 초과로 끝났다. `_workspace/qa-probes/mcp/README.md` 개정 6 절에 적힌 예상 결과와 같다 |
+| N4 `.gpl` `Name:` 줄 | minor | 해소 | 헤드리스 MCP `doc_new {name:'hero/run:1'}` → `palette_save` 결과 파일 2행 `Name: hero_run_1`, `fileNameApi.stem('hero/run:1')` 값 `"hero_run_1"`과 같다. 코드 `src/debug/hook.ts:381` |
+| N2 태그 범위 | minor | 남음 | `_workspace/qa-probes/qa-int-tags.probe.test.ts` 관찰 테스트 2개가 그대로 통과(결함 유지). `src/core/commands.ts` 수정 시각 2026-10-14 |
+| N3 효과 패널 select 초점 뒤 단축키 | minor | 남음 | `qa-int-r6-n3.mjs`: select 조작 뒤 `document.activeElement` SELECT, KeyE 뒤 도구 `pen`(지우개로 바뀌지 않음). `src/ui/effects-panel.ts` 수정 시각 2026-10-14 |
+| N1·N5·N6 | major·major·minor | 해소 유지 | 아래 "입력 → 화소 좌표" 실행 결과 |
+
+개정 6에서 동작을 의도해서 바꾼 곳의 이전 자료 판정:
+
+- `_workspace/qa-probes/debug-hook-mcp-midstroke.probe.test.ts`(개정 5 항목 검증 관찰 테스트)는 이번에 실패한다. 이 테스트는 옛 동작(획 도중 `drawPixelMap`이 ok true로 칠하고 사람 획을 취소)을 단언한다. 출력은 `{"r":{"ok":false,"message":"화면에서 그리는 중인 획…","changed":0},"strokeCancelled":false,"pixel00":"#080808","pixel20":"#080808","undoDepth":1}`이고, 아키텍처 8-2절의 "활성 트랜잭션이 있으면 `HOOK_STROKE_ACTIVE_MESSAGE`로 ok=false"와 같다. 결함이 아니라 기대값이 옛 동작이다.
+- `qa-int-r5-midstroke.mjs`는 위 표에 적은 대로 D70에 따라 r6-midstroke로 대신했다.
 
 ## 실행 검사 결과
 
-`node .claude/skills/editor-qa/scripts/verify.mjs --json` 출력(`_workspace/tmp/qa-int/verify.json`):
-
-| 단계 | 결과 | 출력 |
+| 검사 | 결과 | 근거 |
 | --- | --- | --- |
-| 타입 검사 | 통과 | `"ok": true, "error_count": 0` |
-| 전체 테스트 | 통과 | `Test Files  32 passed (32)`, `Tests  976 passed (976)` |
-| 빌드 | 통과 | `✓ 77 modules transformed.`, `dist/assets/index-B2UyECDy.js 195.81 kB` |
-
-- 배포 빌드에 디버그 훅이 없다: `grep -c "__pxe" dist/assets/*.js` 결과 `0`, 소스 맵에서도 `0`.
-- 확인용 테스트: `npx vitest run _workspace/qa-probes/qa-int-boundaries.probe.test.ts` 12개 통과, `qa-int-tags.probe.test.ts` 2개 통과(문제 N2를 관찰하는 테스트).
-
-브라우저 확인은 직접 띄운 개발 서버(5181 포트, 확인 뒤 종료)에서 했다. 실행 경로는 두 가지다.
-
-- `headless-run.mjs`: Playwright 화면 흉내(deviceScaleFactor)
-- `qa-int-forcedsf-run.mjs`: Chrome을 `--force-device-scale-factor`로 띄워 실제 고배율 화면처럼 레이아웃하게 한 실행
-
-| 시나리오 | 결과 | 다루는 경계 |
-| --- | --- | --- |
-| qa-int-core.mjs(1280×800, dpr 1) | 41/41 | B5·B10·B15·B16·B17·B18·B20·B23·B27·B32 |
-| qa-int-core.mjs(강제 배율 1.25) | 40/41 | 실패 1건은 확인 절차의 시점 문제(캡처 해제는 다음 포인터 이벤트 때 처리됨)였고, qa-int-lostcapture.mjs로 따로 확인해 통과 |
-| qa-int-files.mjs | 21/22 | B13·B21~B28·B36. 실패 1건은 문제 N4 |
-| qa-int-autosave.mjs | 12/12 | B13·B14·B29 |
-| qa-int-ui.mjs | 24/25 | B9·B12·B14·B35, 패널 초점, 대화상자, 미리보기, 효과. 실패 1건은 문제 N3 |
-| qa-int-misc.mjs | 9/9 | 화면 맞춤 줌, 512×512 채우기, 디버그 훅 데이터 함수, 타임라인·미리보기 버튼 |
-| qa-int-grid.mjs | 3/3 | 격자 표시 조건, 그리기 뒤 미리보기·상태 표시줄 갱신, 창 크기 변경 |
-| qa-int-undo-dom.mjs | 1/1 | 변경 7종과 메뉴 막대 실행 취소·다시 실행 각 7회 뒤 패널 DOM이 문서와 같은지 |
-| qa-int-clicks.mjs(강제 배율 1.25·1.5) | 통과 | 줌 12·16·24에서 화소 중심·경계 0.5 css px 안쪽 클릭 |
-| qa-int-dpr.mjs, qa-int-dpr-v.mjs | 문제 N1 | 화면 캡처에서 화소 폭·높이 측정 |
-
-모든 실행에서 콘솔 오류 0건, 페이지 오류 0건, 브라우저 기본 대화상자 호출 0건이었다.
+| `verify.mjs` 타입 검사 | 통과 | `_workspace/tmp/qa-int-r6/verify.json`: `"typecheck":{"ok":true,"error_count":0}` |
+| `verify.mjs` 전체 테스트 | 통과 | `"Test Files  48 passed (48)"`, `"Tests  1424 passed (1424)"`(개정 5는 1284개) |
+| `verify.mjs` 빌드 | 통과 | `✓ 78 modules transformed`, `dist/assets/index-J5362LdR.js 196.95 kB` |
+| 배포 빌드 내용 | 통과 | `dist/assets/index-J5362LdR.js`에서 `__pxe_mcp`·`pxe-mcp-status`·`WebSocket`·`node:`·`require("ws")`·`bridge`·`PXE_MCP`·`drawPixelMap`·`BRIDGE_BUSY` 모두 0회. `automationDispatch` 1회와 `isBusy` 11회는 DEV 분기 밖의 `createAppCore`·단축키 코드다(`src/main.ts:190`, `:470`) |
+| MCP 도구 목록 | 통과 | `PXE_MCP_PORT=5197 mcp-session.mjs --list-only`: 도구 31개, connectMs 289, toolsJsonBytes 47198, 약 11237토큰, 안내문 1569자 |
+| 커버리지 | 통과 | `mcp-coverage.mjs`: "액션 55개: 도구 54, 제외 1, 누락 0", "훅 함수 19개: 도구 18, 제외 1, 누락 0", "오류 0건, 경고 0건" |
+| 입력 스키마·묶음 크기·개정 6 설명 | 통과 | `_workspace/tmp/qa-int-r6/scripts/schema-check.ts`: 31개 모두 최상위 `type:"object"`, 유니언 없음, 모든 속성에 description. 묶음 크기 doc 7159/7200, draw 11102/11600, struct 8289/9100, read 6094/6400, file 6695/6800. `editor_target`에 `discard` 속성과 설명, `autosave_resolve`·`editor_status` 설명에 `summary.autosave`, `effect_replace_color`에 `export_sheet`·`직접`, `view_image`에 `maxSize`·`grid: false`, `palette_edit`에 "set은 중복 색을 한 번만 넣는다" |
+| stdio 수명 | 통과 | `stdio-lifecycle.mjs`(5197): stdout 2줄 모두 JSON, stdin 닫은 뒤 5ms에 종료 코드 0, 포트 해제. 포트 사용 중이면 헤드리스로 시작하고 `listening:false`와 `PXE_MCP_PORT` 안내 |
+| 기존 통합 시나리오(회귀) | 통과 | `qa-int-core.mjs --dpr 1`(5181, MCP 없음): 판정 41개 중 실패 0, 콘솔·페이지 오류 0(`_workspace/tmp/qa-int-r6/core-dpr1.json`). 개정 5 결과도 41개 중 0 |
+| 실시간 연결 회귀 r5-live | 통과 | `qa-r6-pair.sh r5-live.json r5-live-browser.mjs`(5181·5198): `summary.failures` 0, L3 `#080808`, L5 `current:"headless"`·live 고정 `npm run dev` 안내 오류, 브라우저 `pass` true·`l2`·`l4` true, 오류 0 |
+| 개정 6 검사 자료 | 통과 | `r6-run.sh midstroke`·`autosave`·`transfer`(5180·5199) 모두 종료 코드 0, 13개 묶음 `failed` 빈 배열 |
 
 ## 모듈 경계 대조 (표)
 
-### 아키텍처 6절 경계
+### 개정 6 경계(B49\~B52)
 
-| # | 경계 | 결과 | 근거 |
+| ID | 경계 | 결과 | 근거 |
 | --- | --- | --- | --- |
-| B1 | 색 문자열 ↔ RGBA | 통과 | 확인용 테스트 B1 3개: toHex는 소문자, 알파 255면 6자리·아니면 8자리이고 대문자도 parseHex로 되돌아온다. 프로젝트 팔레트가 toHex 형식으로 왕복한다. `.hex` 줄은 palette-files.ts:58에서 `#`을 붙여 colorApi.parseHex로 읽는다. 브라우저 B1-1: 주 색 입력 `#08F8F8`은 `#08f8f8`, `zz`는 `aria-invalid="true"`이고 색은 그대로 |
-| B2 | 셀 버퍼 연산 | 통과 | B23-4: 배율 2 PNG의 모든 화소가 원본 (floor(X/2), floor(Y/2))와 같다(불일치 0). B5-9: 이동 도구가 불투명 화소만 덮어써 (9,7)로 옮기고 (5,5)는 투명 |
-| B3 | 문서 모델 | 통과 | U7: 레이어 행 순서가 `doc.layers`를 뒤집은 순서(0번이 맨 아래). 불러오기는 validate를 거친다(project.ts:285). 태그 범위는 아래 N2 |
-| B4 | 레이어 합성 | 통과 | B15-1·B15-2: 화면 화소가 compositeFrame 결과와 같고 숨긴 레이어가 빠진다. B23-3: 시트 PNG 칸이 합성 결과와 모두 같고 숨긴 레이어 색 화소 0. B20-1: 셀 해시 그대로 |
-| B5 | 도구 → 히스토리 | 통과 | 아래 필수 경계 표 참고 |
-| B6 | 히스토리 → 저장소 | 통과 | D1: 변경 7종, 실행 취소 7회, 다시 실행 7회 뒤 모두 레이어 행·프레임 칸·활성 프레임·실행 취소 버튼 상태가 문서와 같다. U7: 실행 취소로 레이어가 사라져도 활성 레이어가 유효 |
-| B7 | 명령 생성 → 액션 | 통과 | M6: 마지막 프레임 삭제는 ok false이고 프레임 1개 유지. U5: 이미 있는 색 추가는 ok true와 알림 "이미 팔레트에 있는 색입니다". B10: 같은 색 채우기는 기록 없음 |
-| B8 | 외곽선·색 교체 → 범위 적용 | 통과 | U15: 검정 외곽선은 모두 원래 투명이었고 실루엣과 4방향으로 맞닿으며, 시안은 검정 바깥에만 있다. U16: 범위 '전체' 색 교체 뒤 다른 색 화소 수 그대로. U17: 선택 영역이 있어도 잘림 수가 합산된다 |
-| B9 | 래스터 → 도구 | 통과 | U25: 대칭 켜고 펜 끌기 → 좌우 비대칭 화소 0, 실행 취소 한 번에 모두 사라짐, 축 세로선 표시(화면 색 14,218,219). pen.ts:128-132가 down에서 mirrorAxis2와 PlotOptions를 정한다 |
-| B10 | 채우기 → 도구 | 통과 | B10: 채우기 한 번 = undoDepth +1, 같은 자리 다시 채우기는 기록 없음. M3: 512×512 연속 채우기가 오류 없이 262144화소를 칠한다 |
-| B11 | 액션 처리 | 통과 | actions.ts:889-893의 never 검사, :897-904 try/catch. 확인용 테스트: 단축키 표의 CoreAction이 모두 "알 수 없는 액션"이 되지 않는다 |
-| B12 | 디스패처 | 통과 | 확인용 테스트: FILE_ACTION_TYPES가 FileAction 9종과 같다. dispatcher.ts:26-27. U2: 화면의 data-action 값이 모두 Action type |
-| B13 | 파일 액션 | 통과 | B25-2: 높은 버전 파일은 오류 대화상자를 보이고 문서 그대로. B27-3: 취소 버튼에서 Enter는 내려받기 없이 닫힘. C7·C8·C12: 저장 안 된 변경이 있으면 새 문서·열기 전에 DOM 확인 대화상자 |
-| B14 | 저장소 → 패널·렌더 | 통과 | D1, G2(그리면 미리보기 캔버스와 상태 표시줄 좌표 갱신), C6(markDirty 뒤 메뉴 막대 `*`). 메뉴 막대는 `state.dirty`를 쓴다(shell.ts:288). 패널에 store.set·history 직접 호출 0건(grep) |
-| B15 | 문서 → 렌더러 | 통과 | 아래 필수 경계 표 참고. 표시 배율 문제는 N1 |
-| B16 | 입력 → 화소 좌표 | 통과 | 아래 필수 경계 표 참고 |
-| B17 | 줌 단계 | 통과 | 확인용 테스트: ZOOM_LEVELS 12개 × 두 방향에서 actions와 viewport.stepZoom 결과가 같고, 키보드 줌의 pan은 round(pan × z'/z). B17-1·B17-2 |
-| B18 | 단축키 → 액션 | 통과 | 아래 필수 경계 표 참고. 패널 초점 문제는 N3 |
-| B19 | 도구 등록부 | 통과 | 확인용 테스트: tool.select 단축키가 가리키는 도구가 모두 등록부에 있고 tool.id가 키와 같다. TOOL_IDS 9개 모두 단축키가 있다. U1: data-tool 버튼 9개 |
-| B20 | 어니언 스킨 | 통과 | B20-1: 켜면 이전 프레임 자리가 빨강 틴트로 보이고 두 프레임 셀 해시 그대로. onion.ts:63-66이 먼 프레임부터 넣고 범위 밖 프레임을 건너뛴다 |
-| B21 | PNG | 통과 | B21-1: 내려받은 시트 PNG가 8비트·4채널이고 청크는 IHDR·IDAT·IEND뿐. 반투명 RGB 보존은 png.test.ts:186, project.test.ts:183 |
-| B22 | base64 | 통과 | B24-3: UI로 내려받은 시트 PNG 바이트와 `__pxe.exportSheet` base64를 디코딩한 바이트가 같다. M4: saveProject → loadProject 왕복 해시 같음 |
-| B23 | 문서 → 내보내기 | 통과 | 아래 필수 경계 표 참고 |
-| B24 | 내보내기 → 사용처 | 통과 | B24-2: 대화상자 결과 크기 "96 × 32" = 실제 PNG = meta.size. B24-5: 배율 2 표시 "64 × 64" = 실제 64×64 |
-| B25 | 저장 ↔ 불러오기 | 통과 | 아래 필수 경계 표 참고. 태그가 있는 문서는 N2 |
-| B26 | 팔레트 파일 | 통과 | B26-1: `.gpl` 저장 → 불러오기에서 순서·RGB 같음, 알파 `#12345780`은 `#123457`, 알림 "팔레트 17색을 불러왔습니다(건너뛴 중복 0개, 잘못된 줄 0개)". B26-2: 불러오기가 실행 취소 한 단계 |
-| B27 | 대화상자 | 통과 | B27-1: 대화상자가 열린 동안 E가 도구를 바꾸지 않고 Esc로 닫힘. B24-1·B24-4: 첫 초점이 select인 상태에서 Enter로 내보내기. U23: 취소 버튼 → false, 대화상자 요소 제거 |
-| B28 | 브라우저 파일 | 통과 | 내려받은 파일 이름 7종 확인(hero_run_1-sheet.png·.json, hero_run_1.png, hero_run_1@2x.png, hero_run_1.pxe.json, hero_run_1.hex·.gpl). MIME은 코드 근거: browser-files.ts:16, export.ts:22-23, file-actions.ts:18-19 |
-| B29 | 자동 저장 | 통과 | C2: 그린 직후에는 기록 없고 1초 뒤 생김. C3: 획을 누르고 있는 1.5초 동안 기록이 바뀌지 않음. C5: 배너 중 그리고 2초 뒤에도 기록 그대로. C10: 변경 직후 새로 고침해도 pagehide flush로 마지막 획이 남음 |
-| B30 | 화면 영역 | 통과 | A1: 영역 id 6개를 찾았고, 1280×800에서 `scrollWidth 1280 = clientWidth 1280`, 캔버스 영역이 가장 넓다 |
-| B31 | 미리보기 재생 위치 | 통과 | U12: 6프레임·100ms 재생에서 `summary().preview.frame`이 0,1,2,3,4,5,0 순서. U13: 재생 중 activeFrame·셀 해시 그대로 |
-| B32 | 디버그 훅 | 통과 | main.ts:443과 :451이 같은 tools·toolContext를 넘긴다. B32-1: `run({type:'file.exportPng'})`는 ok false와 대신 쓸 함수 이름. M4: loadPalette·loadProject가 ok true. 배포 빌드에 `__pxe` 0회 |
-| B33 | 공통 스타일 이름 | 통과 | CSS·TS의 `var(--pxe-…)` 18종이 모두 UI_THEME_VARS 키. CSS 안 `--pxe-` 정의 0건. shell.css에 UI_CLASSES 11종 선택자가 모두 있다. A2: body에서 `--pxe-accent`가 `#08f8f8` |
-| B34 | 캔버스 공통 색 | 통과 | renderer.ts:197-201과 preview-panel.ts:340-343이 같은 CANVAS_COLORS와 같은 무늬 규칙(칸 x+y가 홀수면 B)을 쓴다 |
-| B35 | 자동화용 속성·요소 id | 통과 | U2(data-action), U9(data-frame 0~5), A3(pxe-canvas), U10(pxe-preview-canvas) |
-| B36 | 파일 이름 줄기 | 통과 | B36-1·2·3: 이름 `hero/run:1`의 파일 이름·meta.image·frames[].filename이 모두 `hero_run_1`을 쓰고 화면의 문서 이름은 그대로. file-actions에 옛 baseName 없음(file-actions.ts:156) |
-| B37 | 미리보기 CSS 크기 | 통과 | 강제 배율 1.25·1.5·1.75에서 미리보기 화소 폭이 고르다(2·4·4 장치 화소, 비율 1.0000000149·2.0000000596·2.000000089). dpr 1·2 흉내에서는 비율 1·2. Playwright 화면 흉내 1.25·1.5에서는 0.99976·1.99988이고 마지막 열이 1 장치 화소 어긋난다. 항목 검증 때와 같은 결과이고, 실제 고배율 실행에서는 나타나지 않아 흉내 방식의 한계로 판단했다 |
+| B49 | 사람 획 → 브리지 대기 | 통과 | 생산자 `src/ui/canvas-input.ts:408-410`(`panning !== null \|\| (active !== null && active.tool.isBusy())`), 연결 `src/main.ts:505`(`isBusy: () => canvasInput.isBusy()`), 소비자 `src/debug/bridge-client.ts:458-475`(받는 즉시 실행 조건: 줄이 비었고 읽기거나 누르지 않음), `:439-456`(줄 처리: 손을 뗐으면 실행, 읽기는 실행, 8초 넘은 쓰기는 `BRIDGE_BUSY_MESSAGE`). 메서드 분류 `BRIDGE_WAIT_WHILE_BUSY`(`src/debug/types.ts`)가 아키텍처 13-6절 표와 같다. 실행: r6-midstroke `queued`(M02 1589ms 뒤 성공, `applyMs` 67, H01 8007ms), `qa-int-r6-other.mjs` 16개 판정 모두 true(펜 획 중 draw_stroke 1537ms·손 뗀 뒤 32ms, 사각형 끌기 중 layer_edit add 1436ms·37ms, Space 화면 끌기 중 project_save 1439ms·61ms, 이동 도구 끌기 중 draw_pixel_map 1432ms·46ms). 누르는 동안 `editor_status`는 1ms(O02). project_save가 쓴 파일에는 끝난 사람 획·사각형·MCP 획이 모두 들어 있다(`_workspace/tmp/qa-int-r6/qa6-other.saved-rows.txt`). 소켓 닫힘 때 줄 버리기·순서는 `bridge-client.test.ts:661`, `:758` |
+| B50 | 자동화 디스패처 | 통과 | `src/main.ts:190`이 같은 `fileDeps`에 `interactive: false`로 두 번째 처리기를 만들고 `:481`이 훅에 넘긴다. `src/app/file-actions.ts:63-71`(대화상자 없이 알림 뒤 실패), `:218`(대화상자가 필요한 다섯 액션은 `FILE_ACTION_NEEDS_DIALOG_MESSAGE`). 실행: r6-autosave `quiet`(훅 0ms, MCP 1ms, 대화상자 0)·`interactiveKept`(사람이 배너 [복원]을 누르면 깨진 기록 오류 대화상자가 뜨고 배너가 남으며 [버리기]로 닫힘) 통과 |
+| B51 | 배너 상태 | 통과 | `src/main.ts:169-178`(숨길 때 `DEBUG_AUTOSAVE_NONE`), `:207`(보일 때 `{bannerVisible: true, savedAt}`), `:213`(사본), `src/debug/hook.ts:191-196`, `:247`, `src/mcp/tools-doc.ts:379`(배너 없으면 run 없이 실패). 실행: A01 `{false,null}`, B01 `{true,"2026-10-28T12:00:36.608Z"}`, B02 복원 결과 `autosave {false,null}`, C01·C03(깨진 기록 복원 실패 뒤) `{true,…}` 유지, C05 버리기 뒤 `{false,null}`. 헤드리스 `editor_status`의 `summary.autosave`는 `{bannerVisible:false, savedAt:null}`(`pairs/origin-v2/session.json`) |
+| B52 | 대상 옮기기 확인 | 통과 | `src/mcp/router.ts:223-255`(모드를 바꾸기 전에 옮길 곳 `summary()`를 읽고 dirty·discard 없음이면 모드를 그대로 두고 거부), `:306`(`loadProject(text, {markDirty: true})`), `src/mcp/tools-doc.ts:160`(스키마의 `discard`를 `setMode`로 전달), `src/debug/hook.ts:402-410`. 실행: r6-transfer `refused`·`discard` 통과(위 이전 문제 표 N9) |
 
-### 이번에 새로 확인한 경계
+### 개정 6에서 확인 항목이 늘어난 경계
 
-| # | 경계 | 생산자 | 소비자 | 결과 | 근거 |
-| --- | --- | --- | --- | --- | --- |
-| N1 | 편집 캔버스 버퍼 크기 ↔ 화면 크기 | src/render/renderer.ts:224-235(syncSize) | src/main.ts:298-303(캔버스 CSS 100%), 브라우저 표시 | 실패(major) | 문제 목록 1번 |
-| N2 | 프레임 명령 ↔ 태그 범위 | src/core/commands.ts:276-317 | src/core/document.ts:202(validate), src/io/project.ts:162-175(readTags), src/io/export.ts:140 | 실패(minor) | 문제 목록 2번 |
-| N3 | 패널 초점 ↔ 단축키 | src/ui/effects-panel.ts:176(makeSelect) | src/ui/keymap.ts:45-54(isTextInputTarget) | 실패(minor) | 문제 목록 3번 |
-| N4 | 팔레트 파일 내용: UI 내보내기 ↔ `__pxe.savePalette` | src/app/file-actions.ts:156-160 | src/debug/hook.ts:350 | 실패(minor) | 문제 목록 4번 |
+| ID | 결과 | 근거 |
+| --- | --- | --- |
+| B13 파일 액션 | 통과 | interactive false에서 `dialogs`·`files.pickText`를 부르지 않는다(`file-actions.test.ts:1399`, `:1416`, `:1494` 통과, 브라우저 `quiet`). interactive를 생략한 기존 테스트가 그대로 통과(전체 1424개). 대화상자가 열린 동안 바뀐 문서를 확인 없이 버리는 문제는 확인 항목 밖이라 N10으로 따로 적었다 |
+| B29 자동 저장 | 통과 | `src/app/autosave.ts:94`(`saveNow`), `src/main.ts:177`. 브라우저 `bannerWork`: 배너 중 MCP가 그린 C04 뒤 버리기(C05) 직후 기록 revision 1이 지금 revision 1과 같다(`recordAtC`) |
+| B32 디버그 훅 | 통과 | `src/main.ts:481`(`dispatch: core.automationDispatch`), `src/debug/hook.ts:323-325`·`:412-416`(활성 트랜잭션이면 도구·트랜잭션 전에 거부). 브라우저 직접 경로 대신 실제 펜 도구로 확인한 `hook-mcp.test.ts:678`, `:720` 통과 |
+| B40 브리지 메시지 | 통과 | 실제 서버(5198)에 Origin 없음·`http://evil.example`·`https://localhost:5181`·`http://localhost.evil.example:80`은 403, `http://127.0.0.1:5181`·`http://localhost:5181`은 연결. hello `hookVersion: 2`(개정 5 탭)는 `compatible:false`로 보이고 auto는 헤드리스, live 고정은 "훅 버전이 서버와 달라(탭 2, 서버 3)" 오류(`pairs/origin-v2/session.json`). 대기 응답은 8007ms로 서버 제한 10초보다 먼저 왔다 |
+| B42 대상 고르기 → 도구 | 통과 | 이전 문제 표 B42. 도구 파일에서 acq 없이 `kit.fail`을 부르는 곳은 acquire 앞의 입력 검사뿐이다(`tools-read.ts:100`, `:157`, `tools-struct.ts:317`, `:392`, `:474`, `:562` 등). 예외로 `tools-doc.ts:161`은 `setMode` 실패 문구이고 acquire를 부르지 않는 경로다. 각 묶음 테스트가 파일 검색으로 같은 규칙을 확인한다(`tools-doc.test.ts:265`, `tools-struct.test.ts:784` 등) |
+| B44 도구 공통 도우미 | 통과 | `src/mcp/tool-kit.ts:48-60`(계약 문구 모양), `:88-95`(`afterAcquire`), `:106`(`noticeSeq` 비교). 실행: r6-midstroke M02 결과 `notice` null(획 전 탭 알림 'r6-stroking'이 붙지 않음), r6-autosave `notice` 묶음 통과, 알림을 만든 호출(B02 복원, A03 `notice_set`)에는 알림이 실림 |
+| B47 브라우저 조립 | 통과 | `src/main.ts:473-506` DEV 분기에서만 동적 import, `isBusy` 연결, 배포 빌드에 관련 문자열 0회(실행 검사 결과 표) |
+
+### 개정 5 경계(B38\~B48)
+
+| ID | 결과 | 근거 |
+| --- | --- | --- |
+| B38 훅 확장 | 통과 | `pixel-map.ts`·`preview-image.ts`는 개정 6에서 바뀌지 않았다(수정 시각 2026-10-28 17:28, 개정 6 계약 변경 19:28 이전). `hook-mcp.test.ts` 통과. 실시간 `read_pixel_map`·`pixel_read`·`view_image` 동작(r6 `read` 묶음, r5-live 미리보기 512×512) |
+| B39 대상 인터페이스 | 통과 | 두 대상이 같은 훅 함수를 같은 인자로 부른다(r5-live·r6 자료의 실시간 결과와 헤드리스 결과 형식 동일). 실시간 Error 문구가 그대로 전달된다: H01 결과 텍스트가 `BRIDGE_BUSY_MESSAGE` 원문과 같다 |
+| B41 브리지 상태 경로 | 통과 | 5181 탭은 5198이 비어 있는 동안 연결하지 않고(`/__pxe_mcp/status` → `{"available":false,"port":5198}`), 콘솔 오류 0(`core-dpr1.json`) |
+| B43 경로 제한 | 통과 | `src/mcp/files.ts` 개정 6 변경 없음. `files.test.ts`·`tools-file.test.ts` 통과. 실시간 `export_png`가 `_workspace/tmp/mcp/r6-midstroke-export.png`에 씀(r6 `file` 묶음) |
+| B45 도구 묶음 → 서버 | 통과 | 실행 검사 결과 표의 스키마·묶음 크기 |
+| B46 커버리지 표 | 통과 | `mcp-coverage.mjs` 오류 0, `qa-int-r5-coverage-calls.probe.test.ts` 통과 |
+| B48 stdio 진입점 | 통과 | 실행 검사 결과 표의 stdio 수명 |
+
+### 개정 4까지의 경계(B1\~B37)
+
+| ID | 결과 | 근거 |
+| --- | --- | --- |
+| B1\~B12, B14\~B28, B30, B31, B33\~B37 | 통과(회귀 없음) | 개정 6에서 바뀐 소스는 계획 항목 `owns`의 파일뿐이다(`src/debug/hook.ts`, `bridge-client.ts`, `src/app/file-actions.ts`, `autosave.ts`, `src/main.ts`, `src/mcp/router.ts`, `tool-kit.ts`, `tools-*.ts`, 테스트 파일, README). `src/core`·`src/tools`·`src/render`·`src/ui`·`src/io`의 파일은 마지막 수정이 2026-10-14 이하다(`find … -newermt 2026-10-15` 결과 0건). 전체 테스트 1424개, `qa-int-core.mjs` 41개 판정 통과 |
+| B13, B29, B32 | 통과 | 위 "개정 6에서 확인 항목이 늘어난 경계" 표 |
 
 ### 스킬 필수 경계
 
 | 경계 | 결과 | 근거 |
 | --- | --- | --- |
-| 도구 → 히스토리 | 통과 | B5-1: 대각선 끌기 하나 = undoDepth +1. B5-4: Ctrl+Z 한 번으로 획 전 해시. B5-2: L자 모서리 0, 끊김 없음. B5-3: 부분 알파 화소 0. B5-8: 직선·사각형·타원 끌기에서 지나간 위치의 흔적 0, 한 단계. B5-5: 끌기 도중 Esc → 해시 복원, undoDepth 그대로, 선택 영역 유지. qa-int-lostcapture: 포인터 캡처를 잃으면 다음 이벤트에서 해시 복원, 기록 없음. B5-7: 창 blur → 해시 복원. B5-10: 숨긴 레이어에 그리면 화소 그대로, 경고 알림 |
-| 문서 → 렌더러 | 통과 | B15-1: 아래 레이어 빨강 + 위 레이어 파랑(불투명도 0.5)인 화소의 화면 색이 합성 결과와 같다(오차 1 이내). B15-2: 위 레이어를 숨기면 빨강. B15-3: activeFrame 인덱스대로 그린다. B20-1: 어니언 스킨이 셀을 바꾸지 않는다. 표시 배율 결함은 N1 |
-| 입력 → 화소 좌표 | 통과 | B16-1: (0,0)·(31,31)·(15,7) 중심 클릭이 그 화소만 바꾼다. B16-2: 경계 0.5 css px 안쪽 네 곳에서 hover = 칠해진 칸. 강제 배율 1.25·1.5, 줌 12·16·24, 팬 (7,−5)에서도 6개 화소 × 3지점 모두 통과. viewport.ts:63-71이 장치/CSS 비율과 Math.floor를 쓰고, hook.ts:276-282가 같은 metrics·layout 식을 쓴다 |
-| 단축키 → 도구·액션 | 통과 | B18-3: 단축키 표 전부(B E G I L U ⇧U M V X, =, ⇧=, 숫자패드 ±, -, , . ← →, Enter, Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+A, Ctrl+D, Esc, Delete, Backspace, Ctrl+', F3, Shift+N, Alt+N, Ctrl+S, Ctrl+O)가 해당 동작을 한다. B18-4: key가 `ㄷ`·`˜`·`ㅠ`여도 code로 판정. B18-5: 입력칸에서 b·e는 도구를 바꾸지 않는다. B18-1·2: Alt만 누르면 스포이트, Alt+Shift는 펜. 확인용 테스트: findConflicts 결과 [] |
-| UI → 상태 저장소 | 통과 | U1~U9, U14, U23, D1. 모든 버튼의 data-action이 Action type이고, 패널은 알림을 받아 다시 그린다 |
-| 문서 → 내보내기 | 통과 | B23-1: 어니언 스킨을 켠 상태 PNG에 어니언 없음. B23-3: 숨긴 레이어 제외. B23-4: 배율 적용. B23-2: JSON 프레임 좌표가 PNG 안이고 duration이 프레임 시간(100·120·100)과 같다 |
-| 저장 → 불러오기 | 통과 | B25-1: 저장 → 새 문서 → 열기에서 이름 `hero/run:1`·크기·레이어 3개(id·이름·보이기·불투명도)·프레임 3개(id·시간)·팔레트 17색·셀 해시 9개가 같다. C6: 자동 저장 복원 해시 같음. 태그가 든 문서는 N2 |
-| 색 문자열 ↔ RGBA | 통과 | B1 행과 같음 |
+| 도구 → 히스토리 | 통과 | r6-midstroke: 사람 획 1개와 MCP 그리기 1개가 `undoDepth` 2단계, 실행 취소 한 번이 MCP 화소만 지움. 사람 획 도중 MCP 요청이 사람의 트랜잭션을 취소하지 않는다(N7 해소). `qa-int-core.mjs` 실행 취소 판정 통과 |
+| 문서 → 렌더러 | 통과 | `qa-int-core.mjs` 41개, 렌더러 코드 변경 없음 |
+| 입력 → 화소 좌표 | 통과 | `qa-int-r1-edgeclick.mjs`(줌 16): 배율 1에서 장치 화소 줄 312, 강제 배율 1.25(`--force-dsf 1.25`, 결과 dpr 1.25)에서 줄 361을 정수 좌표로 클릭해 `(10,10)`만 칠해짐(`10,9`는 그대로). `qa-int-r1-edgeclick-z1.mjs`(줌 1): 배율 1·강제 1.25 모두 행 20이 보이는 줄을 x 10·32·50에서 클릭해 `[[x,20]]`만 칠해짐(`_workspace/tmp/qa-int-r6/edgeclick*.json`) |
+| 단축키 → 도구·액션 | 통과 | `src/ui/keymap.ts` 변경 없음, `input.test.ts` 통과, `src/main.ts:470` 조건 그대로. select 초점 뒤 단축키 불편은 N3(minor, 이전부터) |
+| UI → 상태 저장소 | 통과 | `qa-int-core.mjs` 41개 판정 |
+| 문서 → 내보내기 | 통과 | `io/export.ts` 변경 없음. 실시간 `export_png`(r6 `file`) |
+| 저장 → 불러오기 | 통과 | `project_save` 파일을 `projectApi.parse`로 다시 읽어 레이어 2개·셀 화소가 탭 상태와 같음(`qa6-other.saved-rows.txt`). 옮기기 왕복(T09) 뒤 탭 셀 `#08f8f8` 2화소 |
+| 색 문자열 ↔ RGBA | 통과 | 팔레트 중복 규칙이 RGBA 비교를 쓴다: `palette_edit set ['#080808','#080808','#ff0000']` → `['#080808','#ff0000']`·`skippedDuplicates` 1, `update index 1 '#080808'` → changed false·"이미 팔레트 0번에 있는 색", `doc_new palette` 중복 → `skippedDuplicates` 1(`pairs/n4/session.json`) |
+| MCP 도구 → 대상 | 통과 | 두 대상이 같은 `PxeDebugApi` 함수를 같은 인자로 부른다. 커버리지 표의 `tool`이 실제 등록 이름과 같다(오류 0). 실시간 쓰기 호출은 브리지 대기를 거치고, 헤드리스는 `isBusy`가 없어 바로 실행한다(`bridge-client.test.ts:599`) |
+| Node 코드 ↔ 브라우저 코드 | 통과 | `grep -rln "mcp/" src --include='*.ts'`의 `src/mcp/` 밖 결과는 `src/debug/types.ts`(주석), `src/debug/bridge-client.test.ts`(문자열)뿐이다. `src/mcp/`는 `ui`·`main.ts`·`browser-files`를 가져오지 않는다(`src/mcp/headless.ts:13`의 `render/types`는 `import type`). 배포 빌드에 `ws`·`node:` 0회 |
 
-### 이미 기록된 지적의 해결 여부
+### 추가 경계(N1\~N10)
 
-| 지적(출처) | 상태 | 확인 근거 |
-| --- | --- | --- |
-| outline.ts:121 선택 영역이 있으면 잘림 수 0(02_contract_notes_r2.md, core-fill-outline·core-actions) | 해결 | outline.ts:115-138이 띠 위치에서 clip 검사를 하지 않는다. U17: (0,0) + Ctrl+A + 바깥쪽 4이웃 → warn "외곽선 2화소가 캔버스 밖으로 잘렸습니다" |
-| history.ts:214 빈 기록 undo가 획을 취소하고 알리지 않음(core-foundation) | 해결 | actions.ts:191-197 cancelStroke가 notifyLivePixels를 부르고 :900에서 ENDS_STROKE 액션 앞에 실행. 계약 주석 types.ts:205-210 보완 |
-| StoreChange.keys 주석(core-commands-store) | 해결 | types.ts:422-427 문구 개정. 소비자(메뉴 막대)는 state.dirty를 쓴다 |
-| export.ts:127 Phaser createFromAseprite 프레임 키(io-export) | 해결 | 안내를 generateFrameNames로 변경(export-dialog.ts:52-57). B27-2: 대화상자에 "프레임 이름: hero_run_1 0.png ~ hero_run_1 2.png" |
-| export.ts:45 이름의 경로·예약 문자(io-export) | 해결 | filename.ts. B36-1·2·3 |
-| actions.ts:729 clip으로 선택 영역 전달 시 잘림 경고 없음(core-actions) | 해결 | 첫 행과 같음 |
-| preview-panel.ts:344 정수가 아닌 dpr에서 미리보기 소수 배율(ui-preview-effects) | 해결 | B37 행 |
-| 패널 초점(fix-panel-focus) | 해결 | U18: 슬라이더 끌기 뒤 → 는 다음 프레임, 불투명도·undoDepth 그대로. U19: 체크박스 클릭 뒤 Space에 다시 토글되지 않음. U20: Tab 초점이면 → 가 불투명도 +1%. U21: 어니언 select 변경 뒤 B → pen |
-| 내보내기 Enter·Phaser 안내(fix-dialogs-enter-phaser) | 해결 | B24-1(시트 Enter → 파일 2개), B24-4(PNG Enter → 파일 1개), B27-3(취소 버튼 Enter → 취소) |
-| markDirty(fix-store-mark-dirty) | 해결 | C6: 복원 뒤 `*`, dirty true, undoDepth 0. C7·C8: 이어서 새 문서·열기에서 확인 대화상자 |
-
-항목 검증 때 남긴 minor 가운데 아직 열려 있는 것(새 문제로 세지 않음):
-
-- renderer.ts:176 어니언 캐시: 획 도중 단축키가 막혀 있어(main.ts:444 isBusy) UI에서 재현할 경로가 없다.
-- actions.ts:414 구독자 예외: main.ts:397-403이 패널 예외를 잡아 UI에서 재현할 경로가 없다.
-- canvas-input.ts:44 휠 판정기: dpr 2 실제 마우스에서 두 칸에 한 단계.
-- eyedropper.ts:17 반투명 색 집기: 설계 확인 필요.
-- select.ts:94 사각 선택 커서 미리보기: UX 1번과 같음.
-- main.ts:155 배너 중 작업이 [버리기] 뒤 바로 탭을 닫으면 사라짐.
-- file-actions.ts:167 배너 중 그린 작업을 [복원]이 확인 없이 바꿈.
-- types.ts:18 Chrome이 바꾸는 파일 이름 문자가 계약 목록보다 넓음.
-- layers-panel.ts:132 select를 값 변경 없이 닫으면 초점이 남음.
+| ID | 경계 | 생산자 | 소비자 | 결과 | 근거 |
+| --- | --- | --- | --- | --- | --- |
+| N1 | 편집 캔버스 버퍼 크기 ↔ 화면 크기 | `src/render/renderer.ts` | 브라우저 표시 | 통과(해소 유지) | 렌더러 변경 없음, edgeclick 강제 1.25 통과 |
+| N2 | 프레임 명령 ↔ 태그 범위 | `src/core/commands.ts` | `src/core/document.ts`, `src/io/project.ts` | 실패(minor, 이전부터) | `qa-int-tags.probe.test.ts` 관찰 테스트 통과(결함 유지) |
+| N3 | 패널 초점 ↔ 단축키 | `src/ui/effects-panel.ts` | `src/ui/keymap.ts` | 실패(minor, 이전부터) | `qa-int-r6-n3.mjs`: 초점 SELECT, KeyE 뒤 `pen` |
+| N4 | 팔레트 파일 이름 | `src/debug/hook.ts:381` | MCP `palette_save` | 통과(해소) | `Name: hero_run_1` |
+| N5 | 정수 좌표 포인터 ↔ 화소 | `src/render/viewport.ts` | `src/ui/canvas-input.ts` | 통과(해소 유지) | edgeclick 4종 |
+| N6 | `syncSize` 계약 주석 | `src/render/types.ts` | `src/render/renderer.ts` | 통과(해소 유지) | 파일 변경 없음 |
+| N7 | 실시간 MCP 쓰기 ↔ 사람의 진행 중인 획 | `src/debug/bridge-client.ts` | `src/core/history.ts`, `src/ui/canvas-input.ts` | 통과(해소) | 이전 문제 표, B49 |
+| N8 | `autosave_resolve`(실시간) ↔ 파일 액션 대화상자 | `src/mcp/tools-doc.ts` | `src/app/file-actions.ts` | 통과(해소) | 이전 문제 표, B50·B51 |
+| N9 | `editor_target {transfer:true}` ↔ 탭의 저장 안 한 작업 | `src/mcp/router.ts` | 탭 문서 | 통과(해소) | 이전 문제 표, B52 |
+| N10 | 사람이 연 새 문서 대화상자·열기 선택 창 ↔ 그동안 온 실시간 MCP 편집 | `src/app/file-actions.ts:94-104`(확인을 대화상자 앞에서 한 번만 함) | 실시간 MCP 쓰기(D60: 대화상자는 대기 조건이 아님) | 실패(minor, 새로 찾음) | 문제 목록 1번 |
 
 ## 명세 대비 누락
 
-### MVP 기능별 진입점·액션·테스트
+### 개정 6 MVP 기능과 기준이 바뀐 기능
 
-| 기능 | UI 진입점 | 액션·명령 | 테스트 |
-| --- | --- | --- | --- |
-| F-new-document | 메뉴 막대 "새 문서"(shell.ts:131), 새 문서 대화상자 | file.new → document.new(file-actions.ts:71, actions.ts:373) | actions.test.ts, file-actions.test.ts, dialogs.test.ts, 브라우저 U23·M1 |
-| F-view | 휠, + / -, Space·가운데 버튼 끌기, 메뉴 막대 격자·−·+, Ctrl+' | view.zoomIn·zoomOut·set·toggleGrid | viewport.test.ts, input.test.ts, 브라우저 B16-4~6·B17·G1·M2 |
-| F-pen-eraser | 툴바 펜·지우개, B·E, 크기 1~4, 픽셀 퍼펙트 | pen.ts 트랜잭션 | paint.test.ts, raster.test.ts, 브라우저 B5-1~4 |
-| F-fill | 툴바 채우기, G, 연속·전역 | bucket.ts | fill.test.ts, paint.test.ts, 브라우저 B10·M3 |
-| F-shapes | 툴바 직선·사각형·타원, L·U·⇧U, 도형 채우기 | shapes.ts | shapes.test.ts, raster.test.ts, 브라우저 B5-8 |
-| F-eyedropper | 툴바 스포이트, I, Alt만 누름 | eyedropper.ts → color.setPrimary·setSecondary | paint.test.ts, input.test.ts, 브라우저 B18-1·2 |
-| F-selection | M·V, Ctrl+A·Ctrl+D·Esc, Delete·Backspace | select.ts, selection.* | select.test.ts, actions.test.ts, 브라우저 B18-3·B5-9 |
-| F-symmetry | 툴바 "좌우 대칭"(toolbar.ts:197) | toolOptions.set | raster.test.ts, paint.test.ts, shapes.test.ts, 브라우저 U25 |
-| F-palette | 팔레트 패널 추가·삭제·←·→·불러오기·.hex 저장·.gpl 저장 | palette.add·remove·move·import·export | palette-panel.test.ts, palette-files.test.ts, file-actions.test.ts, 브라우저 U5·U6·B26 |
-| F-colors | 색 패널 견본·hex 입력, X, 팔레트 견본 왼쪽·오른쪽 클릭 | color.setPrimary·setSecondary·swap | palette-panel.test.ts, actions.test.ts, 브라우저 B1-1·U4 |
-| F-layers | 레이어 패널 추가·삭제·위로·아래로·이름·보이기·불투명도, Shift+N | layer.* | commands.test.ts, timeline-panel.test.ts, 브라우저 U7·U8·U18~20 |
-| F-frames | 타임라인 추가·복제·삭제·←·→·시간, , . ← →, Alt+N | frame.* | commands.test.ts, timeline-panel.test.ts, 브라우저 U9·M5·M6 |
-| F-onion | 타임라인 어니언 체크박스·이전·다음 장 수, F3 | onion.toggle·set | onion.test.ts, 브라우저 B20-1·U21 |
-| F-preview | 미리보기 패널 재생·1x·2x·4x·배경 견본·hex, Enter | preview.* | preview-effects.test.ts, 브라우저 U10~U13·M7·M8 |
-| F-outline | 효과 패널 위치·이웃·색·범위·"외곽선 적용" | outline.apply | outline.test.ts, effects.test.ts, 브라우저 U14·U15·U17 |
-| F-color-replace | 효과 패널 바꿀 색·새 색·범위·적용 | colorReplace.apply | outline.test.ts, effects.test.ts, 브라우저 U16 |
-| F-undo | 메뉴 막대 실행 취소·다시 실행, Ctrl+Z·Ctrl+Shift+Z·Ctrl+Y | edit.undo·redo | history.test.ts, actions.test.ts, 브라우저 D1 |
-| F-shortcuts | DEFAULT_KEYMAP, canvas-input | keymap.ts, canvas-input.ts | input.test.ts, 브라우저 B18 |
-| F-export-png | 메뉴 막대 "PNG 내보내기" | file.exportPng | export.test.ts, png.test.ts, dialogs.test.ts, 브라우저 B24-4·5 |
-| F-export-sheet | 메뉴 막대 "시트 내보내기" | file.exportSheet | export.test.ts, dialogs.test.ts, 브라우저 B23·B24 |
-| F-project-file | 메뉴 막대 저장·열기, Ctrl+S·Ctrl+O | file.save·open | project.test.ts, file-actions.test.ts, 브라우저 B25 |
-| F-autosave | 복원 배너 [복원]·[버리기] | autosave.restore·discard | file-actions.test.ts, app.test.ts, 브라우저 C1~C11 |
-| F-status | 상태 표시줄 | 저장소 알림 | shell.test.ts, 브라우저 U3·G2 |
-| F-app-shell | main.ts 조립 | - | app.test.ts, 브라우저 A1 |
-| F-debug-hook | `window.__pxe`(개발 모드) | debug/hook.ts | hook.test.ts, 브라우저 B32-1·M4 |
+| 기능 | 진입점 | 실행 경로 | 테스트 | 결과 |
+| --- | --- | --- | --- | --- |
+| F-mcp-live-safety | 실시간 탭 캔버스(사람), MCP 쓰기 도구, `editor_status` `summary.autosave`, `autosave_resolve` | `bridge-client.ts` 대기 줄, `hook.ts` 활성 트랜잭션 거부, `main.ts` `automationDispatch`·`autosaveStatus`·`hideBanner`/`saveNow`, `file-actions.ts` interactive false | `bridge-client.test.ts:599-818`, `hook-mcp.test.ts:678-849`, `file-actions.test.ts:1399-1494`, `app.test.ts:599` 등, `tools-doc.test.ts:780-797`, 브라우저 `r6-run.sh` | 있음 |
+| F-mcp-targets(개정 6 기준 2개) | `editor_target {transfer, discard}`, 모든 도구 결과의 `targetSwitched` | `router.ts:195-219`, `:223-306`, `tool-kit.ts:48-95` | `router.test.ts`, `live.test.ts`, `tools-*.test.ts`, `qa-int-r5-switched.probe.test.ts` | 있음 |
+| F-mcp-edit(개정 6: 팔레트 중복, 실행 취소 결과 보강) | `palette_edit`, `doc_new {palette}`, `edit_undo`·`edit_redo` | `tools-struct.ts`, `tools-doc.ts` | `tools-struct.test.ts`, `tools-doc.test.ts` | 있음. 실시간 M04 `edit_undo` 결과에 `activeLayerIndex`·`activeFrame`·`selection` 있음 |
+| F-mcp-docs(개정 6) | README "Claude Code에서 쓰기(MCP)" 절 | - | `fix-readme-mcp-r6` 수용 기준 | 있음. `8초` 3회, `summary.autosave` 4회, `discard: true` 8회, `targetSwitched` 6회, `edit_undo` 7회, 코드 울타리 10개(짝 맞음) |
 
-UI 진입점·액션·테스트가 빠진 MVP 기능은 없다. 참고로 `document.rename`과 `palette.update` 액션에는 UI 진입점이 없다. 하지만 명세 수용 기준이 이 동작을 요구하지 않으므로 문제로 세지 않는다. 문서 이름은 새 문서 대화상자의 이름 칸으로 정한다.
+### 개정 6 `(브라우저)` 수용 기준 대조(22개)
 
-### `(브라우저)` 수용 기준 대조
-
-"QA"는 이번 통합 검증 실행(근거 id는 `_workspace/tmp/qa-int/*.json`의 항목 이름), "UX"는 `_workspace/03_reviewer_ux_report.md`다.
+모두 이번에 직접 실행해 확인했다. 실시간 확인은 5180·5199(지시된 명령 그대로)이고, `fix-app-main-automation` #10만 다른 담당의 5180 탭과 섞이지 않게 5181·5198로 같은 자료를 실행했다.
 
 | 기준 | 결과 | 근거 |
 | --- | --- | --- |
-| render-canvas#5 | 확인 | QA A3, G3(창 크기 3가지), UX P1 |
-| render-canvas#6 | 확인 | QA qa-int-dpr: 문서 화소 하나가 줌만큼의 장치 화소(16·24·32)로 고르게 그려짐(가로 31칸). 줌 8 자체는 G1 표본(8열 중 경계 1열)으로 확인 |
-| render-canvas#7 | 확인 | QA G1: 줌 8 끔·줌 3 켬에서 격자선 없음, 줌 4·8 켬에서 있음 |
-| render-canvas#8 | 확인 | QA B20-1, UX 시나리오 6단계 |
-| ui-shell#3 | 확인 | QA U1 |
-| ui-shell#4 | 확인 | QA U2 |
-| ui-shell#5 | 확인 | QA U3, UX U2·U3 |
-| ui-shell#6 | 확인 | QA A1 |
-| ui-shell#9 | 확인 | QA A2 |
-| ui-color-palette#2 | 확인 | QA B1-1 |
-| ui-color-palette#3 | 확인 | QA U4 |
-| ui-color-palette#4 | 확인 | QA U5 |
-| ui-color-palette#5 | 확인 | QA U6 |
-| ui-layers-timeline#3 | 확인 | QA U7 |
-| ui-layers-timeline#4 | 확인 | QA U8 |
-| ui-layers-timeline#5 | 확인 | QA U9 |
-| ui-layers-timeline#6 | 확인 | QA U9 |
-| ui-dialogs#3 | 확인 | QA U23(취소 → false, 확인 → true, 요소 제거), C7(Esc → 취소), B27-1(열린 동안 단축키 무시) |
-| ui-dialogs#4 | 확인 | QA U23 |
-| ui-dialogs#5 | 확인 | QA B27-3, M9 |
-| ui-dialogs#6 | 확인 | QA U24 |
-| ui-preview-effects#2 | 확인 | QA U10 |
-| ui-preview-effects#3 | 확인 | QA U11 |
-| ui-preview-effects#4 | 확인 | QA U12, UX 시나리오 7단계 |
-| ui-preview-effects#5 | 확인 | QA U13 |
-| ui-preview-effects#6 | 확인 | QA U14 |
-| ui-input#6 | 확인 | QA B18-5, UX U1 |
-| ui-input#7 | 확인 | QA B16-1, qa-int-clicks, UX P3 |
-| ui-input#8 | 확인 | QA B16-2, qa-int-clicks, UX P4 |
-| ui-input#9 | 확인 | QA B16-4, B17-1 |
-| ui-input#10 | 확인 | QA B18-1 |
-| ui-input#11 | 확인 | QA B5-5 |
-| ui-input#12 | 확인 | QA B16-3 |
-| ui-input#16 | 확인 | QA B18-3(Alt+N), B18-4 |
-| fix-outline-clipped#6 | 확인 | QA U17 |
-| fix-preview-dpr#7 | 확인 | QA qa-int-dpr: dpr 1 비율 1, dpr 2 비율 2, 열 폭 2·4로 고름 |
-| fix-preview-dpr#8 | 확인(대체 경로) | 강제 배율 1.25 실행에서 비율 1.0000000149, 열 폭 2로 고름. 브라우저 확대 메뉴(Ctrl+=)는 헤드리스에서 조작할 수 없어 강제 배율로 대신했다 |
-| fix-panel-focus#4 | 확인 | QA U18, UX U1 |
-| fix-panel-focus#5 | 확인 | QA U19 |
-| fix-panel-focus#6 | 확인 | QA U21 |
-| fix-panel-focus#7 | 확인 | QA U20 |
-| fix-dialogs-enter-phaser#5 | 확인 | QA B24-4 |
-| fix-dialogs-enter-phaser#6 | 확인 | QA B24-1 |
-| fix-dialogs-enter-phaser#7 | 확인 | QA B27-3 |
-| app-main#4 | 확인 | QA A0, 모든 실행 콘솔 오류 0 |
-| app-main#5 | 확인 | QA A1, U1~U24에서 각 패널 요소 조작 |
-| app-main#6 | 확인 | QA G2 |
-| app-main#7 | 확인 | QA G3, UX P1 |
-| app-main#8 | 확인 | QA C4 |
-| app-main#9 | 확인 | QA C5 |
-| app-main#10 | 확인 | QA C6·C9. 기준 문구의 "revision이 바뀐다"는 세션마다 revision을 0부터 세어 같은 값이 나올 수 있어 savedAt으로 판정했다(app-main 항목의 기존 minor) |
-| app-main#11 | 확인 | QA C11 |
-| app-main#12 | 확인 | QA C1·C2 |
+| `fix-hook-v3` #8, `fix-tools-draw` #5 (midstroke humanSafe) | 통과 | `runs/midstroke.out` humanSafe `failed` [] |
+| `fix-live-busy-transfer` #11, `fix-tools-draw` #6 (midstroke queued) | 통과 | queued `failed` [], `m02NoStaleNotice` true |
+| `fix-tools-struct` #6, `fix-tools-read` #5, `fix-tools-file` #4 (midstroke struct·read·file) | 통과 | 세 묶음 `failed` [] |
+| `fix-bridge-server-tests` #3 (midstroke 첫 기록 ok) | 통과 | "실시간 연결 대기" `isError` false, `current:"live"` |
+| `fix-app-main-automation` #6, `fix-readme-mcp-r6` #3 (midstroke 전체) | 통과 | 종료 코드 0 |
+| `fix-mcp-tool-kit` #6 (autosave notice) | 통과 | notice `failed` [], 모든 호출 `target:"live"` |
+| `fix-file-actions-quiet` #7·#8 (interactiveKept·bannerWork) | 통과 | 두 묶음 `failed` [] |
+| `fix-tools-doc` #9 (autosave toolsDoc) | 통과 | A02 1ms "배너" 문구, B02 결과에 `autosave` |
+| `fix-app-main-automation` #7, `fix-readme-mcp-r6` #4 (autosave 전체) | 통과 | 종료 코드 0 |
+| `fix-app-main-automation` #8 (개정 5 자료 r5-autosave) | 통과 | `aMs` 257, 대화상자 목록 빈 배열, `#c808f8`, `bannerAfter.hidden` true, A01 1ms |
+| `fix-live-busy-transfer` #10 (transfer refused) | 통과 | refused `failed` [] |
+| `fix-tools-doc` #10 (transfer discard) | 통과 | discard `failed` [] |
+| `fix-app-main-automation` #9, `fix-readme-mcp-r6` #5 (transfer 전체) | 통과 | 종료 코드 0 |
+| `fix-app-main-automation` #10 (r5-live 회귀) | 통과 | `summary.failures` 0, `result.pass` true(5181·5198) |
+
+명세 F-mcp-live-safety의 `(브라우저)` 기준 4개도 같은 실행으로 확인했다: 손을 뗀 뒤 실행·실행 취소 한 번이 Claude 화소만 지움(queued), 10초 누름 중 쓰기 약 8초 뒤 실패·읽기 즉시 응답(H01 8007ms, O02 1ms), 기록 없음·깨진 기록에서 2초 안에 대화상자 없이 실패·사람의 [복원]은 대화상자(quiet·interactiveKept), 배너 중 편집이 배너를 닫는 즉시 기록됨(bannerWork).
 
 ## 문제 목록 (심각도순, 파일:줄, 고칠 방법)
 
-### 1. major — 화면 배율 125%에서 편집 캔버스 한 행이 1 장치 화소 낮게 그려진다 (N1)
+### 1. minor(새로 찾음) — 사람이 연 새 문서 대화상자·열기 선택 창이 열린 동안 Claude가 한 편집이 확인 없이 지워진다 (N10)
 
-- 담당 항목: render-canvas(src/render/renderer.ts). 조립 쪽 관련 파일은 app-main(src/main.ts:298-303)
-- 위치: src/render/renderer.ts:227-228
+- 재현: `PXE_MCP_PORT=5198 PXE_R6_URL=http://localhost:5181/ bash _workspace/qa-probes/mcp-int/qa-r6-pair.sh _workspace/qa-probes/mcp-int/calls-r6-dialog.json _workspace/qa-probes/browser/qa-int-r6-dialog.mjs r6-dialog`
+  1. MCP `doc_new`로 저장됨 상태(`dirty` false)의 16×16 문서를 만든다.
+  2. 사람이 메뉴 "새 문서"를 누른다. 저장됨 상태라 확인 없이 크기 대화상자가 열린다.
+  3. 대화상자가 열린 동안 MCP `draw_pixel_map`(3×2, `#c808f8`)이 3ms에 성공한다(D60: 대화상자는 브리지 대기 조건이 아니다). 탭 `dirty` true, `undoDepth` 1.
+  4. 사람이 Enter로 대화상자를 확인한다.
+- 결과(`_workspace/tmp/qa-int-r6/pairs/r6-dialog-browser.json`): 확인 창 없이(`dialogsAfterEnter` []) 문서가 'sprite'로 바뀌고 `dirty` false, `undoDepth` 0, (4,4)가 `#00000000`이다. Claude의 D06 `edit_undo`는 "되돌릴 단계가 없다(undoDepth 0)"로 실패한다. Claude가 받는 결과에는 문서가 바뀌었다는 알림이 없다(`targetSwitched`도 없다. 같은 탭이기 때문이다).
+- 원인: `src/app/file-actions.ts:95`·`:103`의 `confirmDiscard`는 대화상자·파일 선택 창을 열기 전에 한 번만 `dirty`를 본다. `:97`(`dialogs.newDocument`)·`:104`(`files.pickText`)를 기다리는 동안 문서가 바뀌어도 다시 확인하지 않는다. 사람만 쓰던 개정 4까지는 대화상자가 열린 동안 문서가 바뀔 수 없었다. 개정 6의 D60은 "대화상자가 열린 동안 Claude가 문서를 바꿔도 사람의 작업이 사라지지 않는다"만 따졌고, 반대 방향(Claude의 작업)은 다루지 않았다. 명세 9절에도 이 경우가 없다.
+- 판단: 사람이 문서를 바꾸겠다고 고른 경우에만 생기고 사람의 작업은 잃지 않으므로 minor로 둔다. 다만 `doc_new`·`project_open`·`editor_target` 옮기기에 둔 저장 안 됨 보호(D50, D65)가 이 경로에서는 빠진다.
+- 고칠 방법(계약 변경 없이 `src/app/file-actions.ts` 안에서): `newFile`·`openFile`에서 확인 시점의 `store.getState().revision`을 기억하고, 대화상자·파일 선택 창이 값을 돌려준 뒤 revision이 달라졌고 `dirty`이면 `dialogs.confirm`으로 한 번 더 묻는다(문구 예: "대화상자를 연 동안 문서가 바뀌었습니다(Claude 편집 포함). 그래도 새 문서를 만들까요?"). 취소하면 `fail(CANCELLED)`. `file-actions.test.ts`에 `dialogs.newDocument`가 끝나기 전에 `dispatchCore`로 문서를 바꾸는 시험을 더한다.
 
-  ```ts
-  const w = Math.round(canvas.clientWidth * dpr);
-  const h = Math.round(canvas.clientHeight * dpr);
-  ```
+### 2. minor(이전부터) — 태그가 있는 문서에서 프레임을 지우거나 옮기면 저장한 파일을 다시 열 수 없다 (N2)
 
-- 원인: `clientHeight`는 CSS 크기를 정수로 반올림한 값이다. 캔버스 영역 높이가 553.8 css px일 때 `clientHeight`는 554이고, 554 × 1.25 = 692.5가 반올림되어 버퍼 높이가 693이 된다. 브라우저가 실제로 그리는 장치 화소 높이(devicePixelContentBoxSize)는 692다. 그래서 693행 버퍼가 692.25 장치 화소에 맞춰 축소되고, 문서 한 행이 빠진다. 입력 좌표는 같은 비율로 계산되므로 클릭은 정확하다(강제 배율 1.25 클릭 검사 통과). 하지만 화면에 보이는 화소 크기가 고르지 않아 `pixel-art-domain` 1절 "화면 확대는 정수 배율" 규칙과 아키텍처 7절(D5)의 "모든 화소가 같은 크기로 그려진다"를 어긴다.
-- 재현:
-  1. 개발 서버를 띄운다.
-  2. `node _workspace/qa-probes/browser/qa-int-forcedsf-run.mjs _workspace/qa-probes/browser/qa-int-dpr-v.mjs 1.25 http://localhost:<포트>/`를 실행한다. Chrome `--force-device-scale-factor=1.25`, 창 1280×800, 32×32 문서를 행마다 검정·흰색 줄무늬로 칠하고 격자를 끈 상태다.
-  3. 결과 `canvas: {h: 693, cssH: 553.8}`, `zoom 16`, `editCol: {uniform: false, lengths: [16, 15]}`가 나온다. 31행 중 1행이 15 장치 화소다.
-  4. 강제 배율 1.5·1.75와 dpr 1에서는 고르다. Playwright 화면 흉내(deviceScaleFactor 1.25)에서는 레이아웃이 달라 재현되지 않는다. UX 검토가 이 문제를 보지 못한 이유도 이것이다.
-- 고칠 방법:
-  - syncSize에서 `getBoundingClientRect()`의 width·height(metrics()와 같은 값)에 dpr을 곱해 반올림한다.
-  - 더 정확하게는 main.ts의 ResizeObserver를 `{ box: 'device-pixel-content-box' }`로 관찰하고 `devicePixelContentBoxSize`를 버퍼 크기로 쓴다.
-  - `_workspace/qa-probes/browser/qa-int-dpr-v-fixcheck.mjs`에서 버퍼를 devicePixelContentBoxSize(1100×692)로 맞추면 31행 모두 16 장치 화소가 되는 것을 확인했다.
-  - 첫 방법은 계약 문구("CSS 크기 × devicePixelRatio(반올림)") 안에서 고칠 수 있다. 둘째 방법은 계약 Renderer.syncSize 주석을 보완해야 한다.
+- `src/core/commands.ts:276-317`. `qa-int-tags.probe.test.ts` 관찰 테스트가 그대로 통과한다. 태그 편집은 "다음" 단계 기능이라 MVP 화면에서는 태그를 만들 수 없지만, 태그가 든 프로젝트 파일을 열면 생긴다.
+- 고칠 방법: 프레임 삭제·이동 명령이 태그 `from`·`to`를 함께 조정하고, 범위가 비면 태그를 지운다.
 
-### 2. minor — 태그가 있는 문서에서 프레임을 지우거나 옮기면 저장한 파일을 다시 열 수 없다 (N2)
+### 3. minor(이전부터) — 효과 패널 select를 조작한 뒤 초점이 남아 단축키가 동작하지 않는다 (N3)
 
-- 담당 항목: core-commands-store. 계약 변경 필요(CommandsApi의 프레임 명령 주석에 태그 처리 규칙이 없다)
-- 위치: src/core/commands.ts:276-295(removeFrame), :297-317(moveFrame). 두 명령 모두 `doc.tags`를 고치지 않는다.
-- 결과:
-  - 태그 구간 0~2인 3프레임 문서에서 프레임 하나를 지우면 `doc.tags`의 `to: 2`가 그대로 남는다.
-  - `documentApi.validate`가 위반을 낸다(document.ts:202).
-  - serialize한 파일을 `projectApi.parse`가 "태그 … 프레임 범위를 벗어납니다"로 거부한다.
-  - 같은 문서가 자동 저장되면 [복원]도 실패한다.
-  - 시트 JSON `frameTags`는 없는 프레임 2를 가리킨다.
-- 재현: `npx vitest run _workspace/qa-probes/qa-int-tags.probe.test.ts`("프레임을 하나 지운 뒤 저장한 파일을 다시 열면 실패한다(관찰)" 통과). MVP UI는 태그를 만들지 않으므로, 태그가 든 프로젝트 파일(직접 편집했거나 태그 기능이 생긴 뒤의 파일)을 열었을 때만 생긴다.
-- 고칠 방법:
-  - removeFrame·moveFrame·addFrame·duplicateFrame의 apply에서 태그 from·to를 프레임 인덱스 변화에 맞춰 옮기고 revert에서 원래 값으로 되돌린다.
-  - 지운 프레임만 덮던 태그는 삭제하고 revert에서 다시 넣는다.
-  - 태그 기능(F-tags) 전에 계약 주석에 규칙을 정한다.
+- `src/ui/effects-panel.ts:176`(select 생성), `src/ui/keymap.ts:49`(SELECT를 입력칸으로 봄). `qa-int-r6-n3.mjs`: 초점 SELECT, KeyE 뒤 도구 `pen`.
+- 고칠 방법: select의 `change` 뒤 레이어·타임라인 패널(개정 3 `fix-panel-focus`)과 같은 방식으로 초점을 해제한다.
 
-### 3. minor — 효과 패널 select를 마우스로 바꾼 뒤 단축키가 동작하지 않는다 (N3, UX 문제 2번과 같은 증상)
+## 참고(결함 아님)
 
-- 담당 항목: ui-preview-effects(src/ui/effects-panel.ts는 fix-preview-dpr도 소유)
-- 위치: src/ui/effects-panel.ts:176(makeSelect). 외곽선 위치 :261, 이웃 :272, 외곽선 범위 :286, 색 교체 범위 :306. 이 파일에는 초점을 푸는 코드가 없다(grep `blur`·`releaseFocus` 결과 0건).
-- 결과: select에 초점이 남는다. keymap.ts:49가 SELECT를 입력 요소로 보므로 B·E·→·Enter·Ctrl+Z가 모두 무시된다. 같은 증상을 fix-panel-focus가 레이어·타임라인 패널에서 고쳤지만 효과 패널은 대상이 아니었다.
-- 재현: qa-int-ui.mjs U22. 지우개 도구에서 `select[name="outline-placement"]`에 pointerdown → 값 'inside' → change(키 입력 없음) 뒤 KeyB를 누르면 `{effKept: true, tool: "eraser"}`가 나온다. 같은 절차를 어니언 장 수 select에 하면(U21) 초점이 풀리고 tool이 pen이 된다.
-- 고칠 방법: makeSelect가 만드는 select마다 layers-panel.ts:213의 `releaseFocusAfterPointer(select, { commit: 'change', waitForCommitInside: true })`를 붙인다. timeline-panel.ts:369-370과 같은 방식이다.
-
-### 4. minor — UI로 내보낸 .gpl과 `__pxe.savePalette('gpl')`의 `Name:` 줄이 다르다 (N4)
-
-- 담당 항목: debug-hook(같은 결과를 내도록 맞출 쪽). 기준을 반대로 정하면 app-file-actions
-- 위치: src/debug/hook.ts:350 `paletteFilesApi.format(doc.palette, format, doc.name)`. src/app/file-actions.ts:160은 `fileNameApi.stem(doc.name)`을 넘긴다.
-- 결과: 문서 이름이 `hero/run:1`이면 UI 파일은 `Name: hero_run_1`, 디버그 훅은 `Name: hero/run:1`이다. 디버그 훅 머리말(hook.ts:2-3)이 약속한 "자동화가 확인한 결과가 사용자가 만든 결과와 같다"가 이 함수에서 깨진다. 팔레트 색 값은 같다.
-- 재현: qa-int-files.mjs B26-0. 확인용 테스트 qa-int-boundaries "B36 … Name: 값이 … 다르다(관찰)"
-- 고칠 방법: hook.ts:350에서 `fileNameApi.stem(doc.name)`을 넘긴다. 또는 계약 PaletteFilesApi.format 주석에 name이 "문서 이름"인지 "파일 이름 줄기"인지 적고 두 곳을 맞춘다.
+1. 항목 검증 때 남은 minor(`_workspace/02_build_status.json`의 개정 6 항목 `minor`)는 다시 적지 않았다: `src/main.ts:177` `saveNow` 조건이 계약 주석의 "dirty면"보다 좁음(실행 결과 기록 손실은 없음, bannerWork 통과), `r6-check.mjs` notice 묶음이 `target` live를 보지 않음(이번 실행은 모든 호출이 live), `src/mcp/router.ts:80` 탭 번호와 실제 대상이 닫히는 순간 어긋날 수 있음(재현 안 함), `src/mcp/tools-struct.ts:95` 조사 고정, README 133행의 대기 조작 목록에 지우개·채우기·스포이트 누름이 빠짐.
+2. 이전 확인 자료 가운데 기대값이 옛 동작인 것: `debug-hook-mcp-midstroke.probe.test.ts`(옛 ok true 단언, 지금은 의도대로 ok false), `qa-int-r5-midstroke.mjs`(D70), `qa-int-r5-transfer.mjs`(거부 뒤 브라우저 쪽 시간 초과). 셋 다 판정에서 옛 기대값을 쓰지 않았다.
+3. 검토 환경: 5180 개발 서버로 연 탭은 모두 5199 브리지에 붙는다. 이번에 5199로 실행한 `qa-int-r5-transfer` 재실행에서 호환 탭 2개(번호 1·2)가 붙었고, 라우터는 규칙대로 가장 최근 탭을 골랐다. 여러 검토 담당이 같은 시각에 5180 탭을 열면 MCP 호출이 다른 담당의 탭으로 갈 수 있다. 제품 결함은 아니다(여러 탭 고르기는 다음 단계 기능 F-mcp-multi-tab). 병렬 검토에서는 `PXE_MCP_PORT`를 바꾼 개발 서버(예: 5181·5198)를 쓰는 편이 안전하다. 이번 `r6-run.sh` 세 종류의 결과는 모든 호출의 대상 문서 이름(r6-mid, r6-phaseA 등)이 내 시나리오의 것이라 섞이지 않았다.
 
 ```json
 [
   {
-    "id": "N1",
-    "severity": "major",
-    "item_id": "render-canvas",
-    "boundary": "편집 캔버스 버퍼 크기 ↔ 화면 크기(renderer.syncSize ↔ main.ts 캔버스 CSS 100%)",
-    "file": "src/render/renderer.ts",
-    "line": 227,
-    "related_files": ["src/main.ts:298-303", "src/main.ts:419-430"],
-    "problem": "syncSize가 정수로 반올림된 clientWidth·clientHeight에 dpr을 곱해 버퍼 크기를 정한다. 화면 배율 1.25, 캔버스 높이 553.8 css px에서 버퍼 693행이 실제 장치 화소 692.25에 맞춰 축소되어 문서 한 행이 15 장치 화소로 그려진다(줌 16). 화면 확대 정수 배율 규칙 위반. 입력 좌표와 데이터는 정상",
-    "repro": "개발 서버 실행 뒤 node _workspace/qa-probes/browser/qa-int-forcedsf-run.mjs _workspace/qa-probes/browser/qa-int-dpr-v.mjs 1.25 http://localhost:<포트>/ → canvas.h 693, cssH 553.8, editCol lengths [16,15]. Playwright deviceScaleFactor 흉내에서는 재현되지 않음",
-    "fix_hint": "버퍼 크기를 getBoundingClientRect() 크기 × dpr 반올림으로 정하거나, ResizeObserver의 device-pixel-content-box(devicePixelContentBoxSize)를 쓴다. qa-int-dpr-v-fixcheck.mjs에서 1100×692로 맞추면 31행 모두 16 장치 화소. 둘째 방법은 계약 Renderer.syncSize 주석 보완 필요"
+    "id": "N10",
+    "status": "new",
+    "severity": "minor",
+    "file": "src/app/file-actions.ts",
+    "line": 95,
+    "problem": "사람이 저장됨 상태에서 '새 문서' 대화상자(또는 열기 파일 선택 창)를 연 동안 실시간 MCP 편집이 오면(D60: 대화상자는 브리지 대기 조건이 아님), 사람이 확인할 때 저장 안 됨 확인 없이 문서가 바뀌어 Claude의 편집이 사라지고 실행 취소로도 돌아오지 않는다. confirmDiscard(95·103행)가 대화상자(97행)·파일 선택(104행) 전에 한 번만 dirty를 본다. qa-int-r6-dialog.mjs: whileOpen dirty true·(4,4) #c808f8 → Enter 뒤 확인 창 없음, 'sprite', dirty false, undoDepth 0, (4,4) #00000000, D06 edit_undo '되돌릴 단계가 없다'. Claude 결과에는 문서가 바뀌었다는 알림이 없다.",
+    "fix_hint": "newFile·openFile에서 확인 시점의 revision을 기억하고, dialogs.newDocument·files.pickText가 돌아온 뒤 revision이 달라졌고 dirty이면 dialogs.confirm으로 한 번 더 묻는다(취소하면 fail(CANCELLED)). 계약 변경은 필요 없다. file-actions.test.ts에 newDocument 대기 중 dispatchCore로 문서를 바꾸는 시험을 더한다."
   },
   {
     "id": "N2",
+    "status": "carried",
     "severity": "minor",
-    "item_id": "core-commands-store",
-    "boundary": "프레임 명령 ↔ 태그 범위(commands.ts ↔ document.validate·project.parse·export.sheet)",
     "file": "src/core/commands.ts",
     "line": 276,
-    "related_files": ["src/core/commands.ts:297-317", "src/core/document.ts:202", "src/io/project.ts:162-175", "src/io/export.ts:140"],
-    "problem": "계약 변경 필요. removeFrame·moveFrame이 doc.tags를 고치지 않아, 태그가 든 문서에서 프레임을 지우면 태그가 범위를 벗어나고 저장한 프로젝트 파일과 자동 저장 기록을 다시 열 수 없다. 시트 JSON frameTags도 없는 프레임을 가리킨다. MVP UI는 태그를 만들지 않아 태그가 든 파일을 열었을 때만 생긴다",
-    "repro": "npx vitest run _workspace/qa-probes/qa-int-tags.probe.test.ts (태그 0~2, 3프레임 → frame.remove index 2 → serialize → parse ok false)",
-    "fix_hint": "프레임 추가·복제·삭제·이동 명령의 apply에서 태그 from·to를 인덱스 변화에 맞춰 옮기고 revert에서 되돌린다. 지운 프레임만 덮던 태그는 삭제 후 revert에서 복원. CommandsApi 주석에 태그 규칙 추가"
+    "problem": "이전부터. 태그가 있는 문서에서 프레임을 지우거나 옮기면 저장한 파일을 다시 열 수 없다(qa-int-tags.probe.test.ts 관찰 테스트 통과, 결함 유지).",
+    "fix_hint": "프레임 삭제·이동 명령이 태그 from·to를 함께 조정하고, 범위가 비면 태그를 지운다."
   },
   {
     "id": "N3",
+    "status": "carried",
     "severity": "minor",
-    "item_id": "ui-preview-effects",
-    "boundary": "패널 초점 ↔ 단축키(effects-panel select ↔ keymap.isTextInputTarget)",
     "file": "src/ui/effects-panel.ts",
     "line": 176,
-    "related_files": ["src/ui/effects-panel.ts:261", "src/ui/effects-panel.ts:272", "src/ui/effects-panel.ts:286", "src/ui/effects-panel.ts:306", "src/ui/keymap.ts:49"],
-    "problem": "외곽선 위치·이웃·범위, 색 교체 범위 select를 마우스로 바꾼 뒤 초점이 남아 B·E·→·Enter·Ctrl+Z 단축키가 모두 무시된다. fix-panel-focus가 레이어·타임라인에서 고친 것과 같은 증상(UX 검토 문제 2번)",
-    "repro": "qa-int-ui.mjs U22: 지우개 도구, select[name=outline-placement]에 pointerdown → 값 inside → change 뒤 KeyB → tool eraser 유지, document.activeElement가 select",
-    "fix_hint": "makeSelect가 만드는 select에 layers-panel.ts:213 releaseFocusAfterPointer(select, { commit: 'change', waitForCommitInside: true })를 붙인다(timeline-panel.ts:369-370과 같은 방식)"
-  },
-  {
-    "id": "N4",
-    "severity": "minor",
-    "item_id": "debug-hook",
-    "boundary": "팔레트 파일 내용: UI 내보내기(file-actions) ↔ __pxe.savePalette(hook)",
-    "file": "src/debug/hook.ts",
-    "line": 350,
-    "related_files": ["src/app/file-actions.ts:156-160"],
-    "problem": "UI는 .gpl Name:에 파일 이름 줄기(hero_run_1)를, 디버그 훅은 문서 이름(hero/run:1)을 넣어 같은 문서의 팔레트 파일 텍스트가 다르다. 색 값은 같다",
-    "repro": "qa-int-files.mjs B26-0(문서 이름 hero/run:1에서 UI .gpl 저장 내용과 __pxe.savePalette('gpl') 비교), 확인용 테스트 qa-int-boundaries 'B36 … Name: 값이 … 다르다(관찰)'",
-    "fix_hint": "hook.ts:350에서 fileNameApi.stem(doc.name)을 넘기거나, 계약 PaletteFilesApi.format의 name 뜻을 정해 두 곳을 맞춘다"
-  }
-]
-```
-
-## 재검증(수정 1회차 뒤)
-
-- 검증: qa-inspector, 2026-10-14
-- 대상: 수정 1회차(`_workspace/04_fix_round1.md`). 이전 보고서를 쓴 뒤(14:19) 바뀐 소스는 `src/render/renderer.ts`와 `src/render/onion.test.ts` 두 파일뿐이다(`find src -newer _workspace/03_qa_integration.md` 결과).
-- 개발 서버: 메인이 띄운 5180 포트를 그대로 썼고 종료하지 않았다. 서버가 새 코드를 내보내는지 `curl http://localhost:5180/src/render/renderer.ts`에서 `deviceCanvasSize`가 나오는 것으로 확인했다.
-- 결과 파일: `_workspace/tmp/qa-int/r1/`(시나리오별 JSON, 실행 스크립트 `run-chain.sh`, 비교 스크립트 `compare.mjs`, 변이 검사 `mut/run.sh`, 재검증 전 보고서 사본 `03_qa_integration.before-r1.md`). 이전 내려받기 파일은 `_workspace/tmp/qa-int/dl-r0/`로 옮겨 두었다.
-- 새로 만든 확인용 시나리오(`_workspace/qa-probes/browser/`): `qa-int-r1-resize.mjs`, `qa-int-r1-sweep.mjs`, `qa-int-r1-sweep-zoom.mjs`, `qa-int-r1-edgeclick.mjs`, `qa-int-r1-edgeclick-z1.mjs`
-
-### 재검증 요약
-
-| 구분 | 결과 |
-| --- | --- |
-| N1 재현 | 재현되지 않는다. 강제 배율 1.25·1.5·1.75·2 모두 문서 31행의 높이가 줌과 같다 |
-| 기존 시나리오 재실행(dpr 1, 강제 배율 1.25) | 통과 수가 이전과 같거나 늘었다. 실패는 이미 기록된 N3(U22)와 N4(B26-0)뿐이다 |
-| 창 크기 변경(배율 3가지 × 창 7가지 = 21건) | 21건 모두 버퍼 크기가 브라우저가 그리는 장치 화소 크기와 같고, 보간이 꺼져 있다 |
-| 회귀 테스트 변이 검사 | 변이 7개를 모두 잡았다 |
-| `verify.mjs` | 타입 검사·테스트(982개)·빌드 모두 통과 |
-| 새 문제 | major 1건(N5, 수정 전부터 있던 결함), minor 1건(N6, 계약 주석 문구) |
-
-**출시 판단: N5를 고친 뒤 출시한다.**
-
-- N1은 고쳐졌고, 이번 수정이 깨뜨린 경계는 없다.
-- 하지만 장치 화소 한 줄 단위로 포인터 위치와 화면을 대조하는 검사를 새로 하면서, 수정 전부터 있던 major 결함 N5를 찾았다.
-- N5 증상: dpr 1, 창 1280×800에서 정수 좌표에 마우스를 두면 문서 화소의 맨 윗줄 장치 화소를 가리킬 때 그 위 화소가 칠해진다. 줌 16에서는 화소마다 16줄 중 1줄, 줌 2에서는 2줄 중 1줄에서 생기고, 줌 1에서는 모든 클릭이 한 행 위를 칠한다.
-- N5는 N1 수정이 만든 결함이 아니다. 수정 전 버퍼 크기를 페이지 안에서 흉내 내어 같은 측정을 해도 dpr 1·1.5·1.75·2에서 결과가 같았다. 배율 1.25에서는 N1 수정 뒤 행 방향 불일치가 7건에서 0건으로 줄었다.
-- 이전 통합 검증에서 이 결함을 놓친 이유: 화소 중심과 경계에서 0.5 CSS 화소 안쪽만 클릭했다. 어긋남이 0.5 장치 화소보다 작아서 그 검사로는 드러나지 않았다.
-
-### 이전 문제 해결 여부
-
-| 문제 | 심각도 | 상태 | 근거 |
-| --- | --- | --- | --- |
-| N1 편집 캔버스 한 행이 1 장치 화소 낮게 그려짐 | major | 해결 | 아래 1절 |
-| N2 태그 범위 | minor | 다시 조사하지 않음(지시) | `qa-int-tags.probe.test.ts` 관찰 테스트 2개가 그대로 통과한다(결함 그대로) |
-| N3 효과 패널 select 초점 | minor | 다시 조사하지 않음(지시) | U22가 dpr 1·1.25에서 이전과 같은 결과로 실패: `{"effKept":true,"tool":"eraser","placement":"inside"}` |
-| N4 `.gpl` `Name:` 줄 | minor | 다시 조사하지 않음(지시) | B26-0이 dpr 1·1.25에서 이전과 같은 결과로 실패: UI `Name: hero_run_1`, 훅 `Name: hero/run:1` |
-| 항목 검증 때 남긴 minor 9건 | minor | 다시 조사하지 않음(지시) | - |
-| 수정 기록이 남긴 점: 캔버스 크기는 그대로이고 위치만 소수 CSS 화소만큼 바뀌면 다시 맞추지 않음(main.ts:419-430) | - | 미확인 | 위치만 바뀌는 UI 경로를 찾지 못했다. 창 크기 변경 21건에서는 모두 버퍼와 장치 화소 크기가 같았다 |
-
-### 1. N1 재현 확인
-
-`node _workspace/qa-probes/browser/qa-int-forcedsf-run.mjs _workspace/qa-probes/browser/qa-int-dpr-v.mjs <배율> http://localhost:5180/` 결과(`_workspace/tmp/qa-int/r1/forcedsf-v-<배율>.json`). 문서는 32×32, 행마다 검정·흰색 줄무늬이고 격자를 끈 상태다.
-
-| 배율 | 캔버스 위치·CSS 높이 | 버퍼(수정 전) | 버퍼(수정 뒤) | 줌 | 행 높이(수정 전) | 행 높이(수정 뒤) | 콘솔 오류 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 1.25 | top 38.8, 553.8 | 1100×693 | 1100×692 | 16 | 16·15(31행 중 1행이 15) | 31행 모두 16 | 0 |
-| 1.5 | top 38.667, 554.208 | 1320×831 | 1320×831 | 16 | 31행 모두 16 | 31행 모두 16 | 0 |
-| 1.75 | top 38.571, 554.491 | 1540×970 | 1540×970 | 24 | 측정 없음(qa-int-dpr.mjs 14행은 모두 24) | 31행 모두 24 | 0 |
-| 2 | top 39, 552.211 | 측정 없음 | 1760×1104 | 24 | 측정 없음 | 31행 모두 24 | 0 |
-
-- 수정 담당이 보고한 버퍼 크기(1100×692, 1320×831, 1540×970, 1760×1104)와 같다.
-- 미리보기 비율도 이전과 같다: 1.25에서 1.0000000149, 1.5에서 2.0000000596, 1.75에서 2.000000089, 2에서 2.
-- `qa-int-dpr-v.mjs`는 가로 줄무늬만 칠하므로 `editRow`(열 폭)는 비어 있는 것이 정상이다. 열 폭은 `qa-int-dpr.mjs`와 2-2절의 창 크기 변경 검사로 확인했다.
-
-### 2. 다른 경계에 준 영향
-
-#### 2-1. 기존 시나리오 재실행
-
-dpr 1은 `headless-run.mjs --width 1280 --height 800 --dpr 1`, 강제 배율은 `qa-int-forcedsf-run.mjs`로 실행했다. 이전 결과는 `_workspace/tmp/qa-int/*.json`, 이번 결과는 `_workspace/tmp/qa-int/r1/<시나리오>-<dpr1|f배율>.json`이다. 이전에 강제 배율로 실행하지 않은 시나리오는 이전 dpr 1 결과와 비교했다.
-
-| 시나리오 | dpr 1(이전 → 이번) | 강제 배율 1.25(이전 → 이번) | 달라진 점 |
-| --- | --- | --- | --- |
-| qa-int-core | 41/41 → 41/41 | 40/41 → 41/41 | 1.25에서 B5-6이 통과로 바뀌었다. 이전 실패는 확인 절차의 시점 문제였고 그때도 lostcapture로 따로 통과를 확인한 항목이다. 강제 배율 1.5도 41/41 |
-| qa-int-files | 21/22 → 21/22 | 처음 실행 → 21/22 | 실패는 N4(B26-0) |
-| qa-int-autosave | 12/12 → 12/12 | 처음 실행 → 12/12 | 기록 시각만 다르다 |
-| qa-int-ui | 24/25 → 24/25 | 처음 실행 → 24/25 | 실패는 N3(U22). U12 재생 시각 표본만 다르고 순서는 0~5, 0으로 같다 |
-| qa-int-misc | 9/9 → 9/9 | 처음 실행 → 9/9 | 없음 |
-| qa-int-grid | 3/3 → 3/3 | 처음 실행 → 3/3 | 강제 배율 실행의 G3는 `page.setViewportSize`가 배율을 1로 되돌려 배율 1.25의 창 크기 변경을 검사하지 못한다. 2-2절 창 크기 변경 검사로 대신했다 |
-| qa-int-undo-dom | 1/1 → 1/1 | 처음 실행 → 1/1 | 없음 |
-| qa-int-lostcapture | 통과 → 통과 | 처음 실행 → 통과 | 없음 |
-| qa-int-clicks | 처음 실행 → 통과 | 통과 → 통과 | 강제 배율 1.5 통과 → 통과, 1.75 처음 실행 → 통과. 줌 3단계 × 화소 6개 × 3지점 |
-| qa-int-dpr(가로·세로 줄무늬) | 고름 → 고름 | 고름 → 고름 | 1.25 버퍼 높이 693 → 692. 1.5·1.75도 고름 → 고름 |
-| qa-int-dpr-v(행 높이) | 고름 → 고름 | 16·15 → 16 | 1절 |
-
-모든 실행에서 콘솔 오류 0건, 페이지 오류 0건이었다(`r1/*.json` 46개 파일 확인).
-
-강제 배율 1.25 `qa-int-core`에서 판정은 같고 세부 값만 달라진 항목:
-
-- A3: 버퍼 1100×693 → 1100×692. `pixelated`와 `imageSmoothingEnabled false`는 그대로다.
-- B16-1: `pixelToClient`가 돌려준 화소 중심 y가 117.115 → 117.228, 513.486 → 514.172로 바뀌었다. `deviceHeight / cssHeight`가 693/553.8에서 692/553.8로 바뀐 결과다. 세 화소 모두 그 화소만 칠해졌다.
-- B16-6: 세로 −10 CSS 화소 끌기의 panY 변화가 −13에서 −12로 바뀌었다. 실제 이동량은 12.5 장치 화소이고 두 값 모두 허용 범위(±1) 안이다.
-- B15-3, B20-1: 투명 화소 (5,5)의 화면 색이 체커 색 (58,58,70)에서 다른 체커 색 (46,46,56)으로 바뀌었다. 줌 16에서 화소 가운데가 체커 칸(8 장치 화소) 경계에 놓여, 표본이 어느 칸에서 읽히는지가 바뀐 것이다. 판정은 둘 다 통과다.
-- U25, G1: 대칭 축과 격자선 표본 위치가 1 장치 화소 옮겨졌다. 판정은 통과다.
-
-#### 2-2. 이번에 새로 한 검사
-
-**창 크기 변경 뒤 다시 그리기**(`qa-int-r1-resize.mjs`, 결과 `r1/resize-f<배율>.json`). 강제 배율 1.25·1.5·1.75에서 CDP `Browser.setWindowBounds`로 창을 1280×800, 1000×700, 1366×768, 1111×777, 1537×865, 920×641, 다시 1280×800으로 바꿨다.
-
-- 21건 모두 `canvas.width·height`가 ResizeObserver `device-pixel-content-box` 크기와 같다. 예: 배율 1.25에서 1000×700 창은 750×567, 1111×777 창은 889×663, 배율 1.75에서 1537×865 창은 1990×1084.
-- 21건 모두 `imageSmoothingEnabled`가 false이고 `imageRendering`이 `pixelated`다.
-- 열 폭과 행 높이는 20건에서 모두 줌(16)과 같다. 나머지 1건(배율 1.25, 920×641)은 행 높이 표본에 7이 섞였다. 이 창에서는 문서 높이(512 장치 화소)가 캔버스 높이(493)보다 커서 마지막 행이 캔버스 아래 가장자리에서 잘린 것이고, 열 폭은 모두 16이다.
-- 화소 중심 클릭((0,0), (31,31), (16,16))은 19건 모두 그 화소만 칠했다. 같은 920×641 경우의 (0,0)·(31,31)은 캔버스 밖이라 hover가 null이었다. 시나리오가 보이지 않는 화소를 건너뛰지 않아 생긴 것이고 결함이 아니다.
-- 미리보기 비율은 배율 1.25에서 1.000000, 1.5와 1.75에서 2.000000이고, 화소 폭은 2·4·4 장치 화소로 고르다.
-
-**장치 화소 한 줄마다 포인터와 화면 대조**(`qa-int-r1-sweep.mjs`, `qa-int-r1-sweep-zoom.mjs`). 문서의 행(또는 열)마다 다른 색을 칠하고, 스크린샷에서 장치 화소 줄 B마다 어느 문서 행이 보이는지 읽는다. 그다음 그 줄에 포인터를 두고 hover 화소를 읽어 비교한다. 포인터 위치는 두 가지다. `B / dpr`은 실제 마우스가 정수 장치 화소에서 내는 위치이고, `(B + 0.5) / dpr`은 장치 화소 가운데다. `old`는 수정 전 `syncSize` 식(`Math.round(clientHeight × dpr)`)으로 버퍼 크기를 페이지 안에서 바꾼 뒤 같은 측정을 한 것이다(소스는 바꾸지 않았다). 결과는 아래 N5 표에 정리했다.
-
-**회귀 테스트 변이 검사**(`_workspace/tmp/qa-int/r1/mut/run.sh`). `src`를 복사한 곳에서 `renderer.ts`만 바꾸고 `onion.test.ts`를 실행했다.
-
-| 변이 | 결과 |
-| --- | --- |
-| M1 크기 전체를 반올림(`round((right − left) × dpr)`) | 잡힘. "627·627·631행" 테스트 실패 |
-| M2 1/64 격자 맞춤 없이 가장자리 반올림 | 잡힘. "693이 아니라 692" 테스트 실패 |
-| M3 가장자리를 내림 | 잡힘. "627·627·631행" 테스트 실패 |
-| M4 높이를 올림 | 잡힘. 4개 실패 |
-| M5 크기가 같아도 true 반환 | 잡힘. "693이 아니라 692" 테스트 실패 |
-| M6 syncSize에서 `imageSmoothingEnabled = false` 삭제 | 잡힘. 파일 검사 테스트 실패 |
-| M7 dpr 무시 | 잡힘. 4개 실패 |
-
-테스트 기대값은 구현과 같은 계산이 아니라 브라우저에서 잰 `device-pixel-content-box` 값이므로 근거로 인정한다.
-
-#### 2-3. 이번 수정과 관련된 경계 판정
-
-| 경계 | 이전 | 이번 | 근거 |
-| --- | --- | --- | --- |
-| N1 편집 캔버스 버퍼 크기 ↔ 화면 크기 | 실패(major) | 통과 | 1절, 창 크기 변경 21건 |
-| B15 / 필수 경계 "문서 → 렌더러" | 통과 | 통과 | core 강제 배율 1.25·1.5 모두 41/41 |
-| B16 / 필수 경계 "입력 → 화소 좌표" | 통과 | 실패(major, N5) | 화소 중심과 경계 0.5 CSS 화소 안쪽 클릭은 계속 통과한다. 장치 화소 한 줄 단위 대조에서 실패했다. 이전 판정은 이 검사를 하지 않아 통과로 적었다. N1 수정 전에도 같은 결과다 |
-| B37 미리보기 CSS 크기 | 통과 | 통과 | 1절, 창 크기 변경 21건 |
-| 확대 보간(render-canvas#5, app-main#7) | 통과 | 통과 | core A3, grid G3(dpr 1), 창 크기 변경 21건 |
-| B32 디버그 훅 좌표 | 통과 | 통과 | hook.ts:279가 같은 `renderer.metrics()`를 쓴다. `pixelToClient`로 고른 화소 중심 클릭이 모든 실행에서 그 화소를 칠했다 |
-
-### 3. 변경분과 계약 대조(src/render/types.ts:106)
-
-- 계약 주석: `canvas.width·height를 CSS 크기 × devicePixelRatio(반올림)에 맞춘다.`
-- 구현: renderer.ts:69-71 `deviceEdge`는 CSS 좌표 × dpr을 1/64 장치 화소 격자에 맞춘 뒤 반올림한다. renderer.ts:81-90 `deviceCanvasSize`는 오른쪽·아래 가장자리 값에서 왼쪽·위 가장자리 값을 뺀다. renderer.ts:271-277 `syncSize`가 이 값을 쓴다.
-- 차이: 캔버스 위치가 정수 장치 화소이면 두 식의 결과가 같다. 위치가 소수이면 1 장치 화소까지 다르다. 예를 들어 onion.test.ts의 "627·627·631행" 테스트에서 top 11.475, CSS 높이 501.15, 배율 1.25이면 주석대로 계산한 값은 round(626.44) = 626이다. 구현은 627이고, 브라우저에서 잰 값도 627이다.
-- 판단: 구현이 브라우저와 맞고, 계약 주석의 문구가 부정확하다. 주석의 "CSS 크기"를 "CSS 크기 전체"로 읽으면 구현과 어긋나므로 minor(N6)로 적는다.
-- 다른 소비자 영향: `src`에서 버퍼 크기를 "CSS 크기 × dpr"로 다시 계산하는 곳은 없다(`grep devicePixelRatio·clientHeight·clientWidth`). `renderer.metrics()`(renderer.ts:279-289)는 `deviceWidth·deviceHeight`에 `canvas.width·height`를 그대로 넣으므로 CanvasMetrics 주석(types.ts:11-13)과 맞는다.
-- 제안 문구(types.ts:106):
-
-  ```ts
-  /**
-   * canvas.width·height를 브라우저가 캔버스를 그리는 장치 화소 크기에 맞춘다.
-   * getBoundingClientRect()의 각 가장자리 × devicePixelRatio를 1/64 장치 화소 격자에 맞춰 반올림하고,
-   * 오른쪽 − 왼쪽, 아래 − 위를 크기로 쓴다. 크기 × devicePixelRatio를 한 번에 반올림하면 위치에 따라 1 장치 화소 어긋난다.
-   * 크기가 바뀌었으면 true
-   */
-  ```
-
-### 4. 전체 검사(`verify.mjs`)
-
-`node .claude/skills/editor-qa/scripts/verify.mjs --json` 출력(`_workspace/tmp/qa-int/r1/verify.json`):
-
-| 단계 | 결과 | 출력 |
-| --- | --- | --- |
-| 타입 검사 | 통과 | `"ok": true, "error_count": 0` |
-| 전체 테스트 | 통과 | `Test Files  32 passed (32)`, `Tests  982 passed (982)` |
-| 빌드 | 통과 | `✓ 77 modules transformed.`, `dist/assets/index-Daqs2wie.js 196.02 kB` |
-
-- 배포 빌드에 디버그 훅이 없다: `grep -c "__pxe" dist/assets/*.js` 결과 `0`.
-- 확인용 테스트 `qa-int-boundaries.probe.test.ts`, `qa-int-tags.probe.test.ts`: `Tests  14 passed (14)`.
-
-### 5. 새 문제
-
-#### N5. major — 정수 좌표 포인터가 문서 화소의 첫 장치 화소 줄에 있으면 위(또는 왼쪽) 화소가 칠해진다
-
-- 담당 항목: render-canvas(`renderer.metrics()`), render-viewport(`clientToPixel`). 계약 변경 필요(CanvasMetrics 주석)
-- 위치: src/render/viewport.ts:41-42
-
-  ```ts
-  function clientToDevice(client: number, offset: number, s: Scale): number {
-    return ((client - offset) * s.device) / s.css;
-  ```
-
-  src/render/renderer.ts:279-289 `metrics()`는 `left·top·cssWidth·cssHeight`에 `getBoundingClientRect()` 값을, `deviceWidth·deviceHeight`에 `canvas.width·height`를 넣는다.
-- 원인:
-  - 브라우저는 버퍼 행 r을 장치 화소 줄 `round(top × dpr) + r`에 1:1로 그린다(N1 수정 뒤 버퍼 크기가 장치 화소 크기와 같다).
-  - 입력 쪽은 `(clientY − top) × canvas.height / CSS 높이`로 장치 좌표를 구한다.
-  - 두 값은 위 가장자리에서 `round(top × dpr) − top × dpr`만큼, 아래 가장자리에서 `round(bottom × dpr) − bottom × dpr`만큼 다르고, 그 사이는 선형으로 변한다. 차이는 늘 ±0.5 장치 화소 안이다.
-  - 차이가 음수이면, 포인터가 정확히 문서 화소의 첫 장치 화소 줄에 있을 때 `Math.floor`가 앞 화소를 고른다.
-  - dpr 1, 창 1280×800: top 39, CSS 높이 639.21875, 버퍼 639이다. 계산값이 `(clientY − 39) × 0.99966`이라 실제 장치 줄보다 늘 조금 작다. 그래서 캔버스 맨 위를 뺀 모든 행 경계에서 위 화소가 고른다.
-  - 차이가 0에 가까운 축에서는 포인터 좌표의 float32 오차가 같은 결과를 낸다. 예: 배율 1.25 열 방향, left 120(장치 150)에서 장치 열 508의 clientX 406.4가 406.39999로 전달되어 357.99999 → 앞 열.
-- 측정(정수 위치 = `B / dpr`, 가운데 = `(B + 0.5) / dpr`):
-
-  | 실행 | 줌 | 행 방향 불일치(정수 위치) | 열 방향 불일치(정수 위치) | 가운데 위치 불일치 | 수정 전 흉내(old) |
-  | --- | --- | --- | --- | --- | --- |
-  | dpr 1, 1280×800(헤드리스 화면 흉내) | 16 | 행 경계 32곳 중 32곳 | 0 | 0 | 같음 |
-  | dpr 1, 1280×800 | 1 | 장치 줄 64줄 중 64줄(모든 행) | 0 | 0 | - |
-  | dpr 1, 1280×800 | 2·4·8 | 128줄 중 64줄, 256줄 중 64줄, 512줄 중 64줄 | 0 | 0 | - |
-  | 강제 배율 1 | 12 | 32곳 중 32곳 | 0 | 0 | 같음 |
-  | 강제 배율 1.25 | 16 | 0 | 32곳 중 5곳 | 0 | 행 7곳 + 가운데 16곳, 열 5곳 |
-  | 강제 배율 1.25 | 1·2·4·8 | 0 | 64곳 중 13곳, 13곳, 12곳, 12곳 | 0 | - |
-  | 강제 배율 1.5 | 16 | 32곳 중 32곳 | 0 | 0 | 같음 |
-  | 강제 배율 1.5 | 1·2·4·8 | 64곳 중 64곳(각 줌) | 0 | 0 | - |
-  | 강제 배율 1.75 | 24 | 0 | 32곳 중 25곳 | 0 | 같음 |
-  | 강제 배율 2 | 24 | 32곳 중 32곳 | 0 | 0 | 같음 |
-
-  결과 파일: `r1/sweep-<dpr1|f배율>.json`, `r1/sweepzoom-<dpr1|f1.25|f1.5>.json`. 모든 경우 hover 화소와 칠해지는 화소는 같다(B16-2). 가운데 위치는 모든 배율에서 0건이다.
-- 재현(클릭으로 직접 확인):
-  1. `node .claude/skills/pixel-ux-review/scripts/headless-run.mjs _workspace/qa-probes/browser/qa-int-r1-edgeclick.mjs --url http://localhost:5180/ --width 1280 --height 800 --dpr 1`
-     - (10,9)는 검정, (10,10)은 흰색으로 칠한 뒤 스크린샷에서 흰색이 시작되는 장치 줄 262를 찾는다. 이 줄은 (10,10)의 맨 윗줄이다.
-     - clientY 262에 포인터를 두면 hover가 (10,9)이고, 클릭하면 (10,9)가 `#ff0000`이 되고 (10,10)은 `#f8f8f8` 그대로다.
-     - 강제 배율 1.5에서도 같다(장치 줄 377, clientY 251.333, 칠해진 화소 (10,9)).
-  2. `node .claude/skills/pixel-ux-review/scripts/headless-run.mjs _workspace/qa-probes/browser/qa-int-r1-edgeclick-z1.mjs --url http://localhost:5180/ --width 1280 --height 800 --dpr 1`
-     - 64×64 문서, 줌 1. 행 20이 보이는 장치 줄 346을 x 10·32·50에서 클릭했다. 세 번 모두 hover와 칠해진 화소가 행 19였다.
-- 영향:
-  - 줌 1에서는 모든 클릭이 커서가 가리키는 행보다 한 행 위를 칠한다. 큰 문서(512×512)는 기본 창에서 화면 맞춤 줌이 1이다(fitZoom: 512 × z × 10 ≤ 639 × 9).
-  - 줌 2·4에서는 장치 줄의 절반·4분의 1에서 위 화소를 칠한다.
-  - 참고 화풍 작업(32×32, 줌 16)에서는 화소마다 맨 윗줄 1줄에서만 생긴다. 커서 미리보기가 같은 화소를 표시하므로 작업자가 알아챌 수는 있다.
-  - `pixel-art-domain` 1절 규칙 "반올림이나 비율 누락이 있으면 클릭한 칸 옆 칸이 칠해진다"에 해당한다.
-- 고칠 방법:
-  1. `renderer.metrics()`가 브라우저가 버퍼를 놓는 장치 화소 경계를 기준으로 값을 돌려준다: `left = deviceEdge(r.left, dpr) / dpr`, `top = deviceEdge(r.top, dpr) / dpr`, `cssWidth = canvas.width / dpr`, `cssHeight = canvas.height / dpr`. 그러면 viewport 식이 `clientX × dpr − round(left × dpr)`이 되어 화면과 같아진다.
-  2. `viewportApi.clientToPixel`(viewport.ts:63-71)에서 장치 좌표를 1/64 장치 화소 격자에 맞춘 뒤(`Math.round(d × 64) / 64`) `Math.floor`한다. float32 포인터 좌표 오차를 없애기 위해서다.
-  3. CanvasMetrics 주석(types.ts:11-13)의 "left·top·cssWidth·cssHeight는 getBoundingClientRect() 값"을 바꿔야 하므로 계약 변경이 필요하다. dpr을 CanvasMetrics에 따로 넣는 방법도 있다. 어느 쪽이든 `pixelToClient`, `panBy`, `zoomAt`, 디버그 훅(hook.ts:279)이 같은 metrics를 쓰므로 함께 맞춰진다.
-  4. 회귀 확인: `qa-int-r1-sweep.mjs`와 `qa-int-r1-sweep-zoom.mjs`의 정수 위치 불일치가 모든 배율에서 0이어야 한다. Node 테스트로는 top 39, CSS 높이 639.21875, 버퍼 639, 원점 63, 줌 16에서 clientY `39 + 63 + 16k`가 행 k가 되는지 확인한다.
-
-#### N6. minor — syncSize 계약 주석이 구현(가장자리마다 반올림)과 다르다
-
-- 담당 항목: render-canvas. 계약 변경 필요(주석 문구만)
-- 위치: src/render/types.ts:106
-- 내용: 3절. 구현이 브라우저와 맞으므로 주석을 구현에 맞춘다. 제안 문구는 3절에 있다. N5를 고치며 CanvasMetrics 주석을 바꿀 때 함께 고치면 계약 개정이 한 번으로 끝난다.
-
-```json
-[
-  {
-    "id": "N5",
-    "severity": "major",
-    "item_id": "render-canvas",
-    "boundary": "입력 → 화소 좌표(renderer.metrics ↔ viewport.clientToPixel ↔ 브라우저의 캔버스 배치)",
-    "file": "src/render/viewport.ts",
-    "line": 41,
-    "related_files": ["src/render/renderer.ts:279-289", "src/render/types.ts:11-13", "src/render/viewport.ts:63-71", "src/debug/hook.ts:279", "src/ui/canvas-input.ts:182-187"],
-    "problem": "계약 변경 필요. clientToDevice가 (client − rect.top) × canvas.height / rect.height로 장치 좌표를 구하지만 브라우저는 버퍼 행 r을 장치 줄 round(top × dpr) + r에 1:1로 그린다. 두 값이 ±0.5 장치 화소까지 달라, 차이가 음수인 축에서는 정수 좌표 포인터가 문서 화소의 첫 장치 화소 줄에 있을 때 위(왼쪽) 화소가 hover되고 칠해진다. dpr 1·1280×800(CSS 높이 639.21875, 버퍼 639)에서 줌 16이면 행 경계 32곳 모두, 줌 1이면 모든 클릭이 한 행 위를 칠한다. 배율 1.5·2의 행, 1.25·1.75의 열(float32 좌표 오차)에서도 생긴다. N1 수정 전에도 같은 결과(수정이 만든 결함 아님). 화소 중심 클릭은 정상",
-    "repro": "headless-run.mjs _workspace/qa-probes/browser/qa-int-r1-edgeclick.mjs --url http://localhost:5180/ --width 1280 --height 800 --dpr 1 → (10,10)의 맨 윗줄(장치 줄 262)을 clientY 262로 클릭하면 (10,9)가 칠해짐. qa-int-r1-edgeclick-z1.mjs(줌 1)는 세 번 모두 한 행 위. 전체 측정은 qa-int-r1-sweep.mjs, qa-int-r1-sweep-zoom.mjs",
-    "fix_hint": "renderer.metrics()가 left = deviceEdge(r.left, dpr)/dpr, top = deviceEdge(r.top, dpr)/dpr, cssWidth = canvas.width/dpr, cssHeight = canvas.height/dpr를 돌려주게 하고(또는 CanvasMetrics에 dpr을 넣고), viewport.clientToPixel에서 장치 좌표를 Math.round(d × 64)/64로 맞춘 뒤 floor한다. CanvasMetrics 주석(types.ts:11-13) 개정 필요. 회귀 기준: qa-int-r1-sweep·sweep-zoom의 정수 위치 불일치가 모든 배율에서 0"
-  },
-  {
-    "id": "N6",
-    "severity": "minor",
-    "item_id": "render-canvas",
-    "boundary": "Renderer.syncSize 계약 주석 ↔ renderer.ts 구현",
-    "file": "src/render/types.ts",
-    "line": 106,
-    "related_files": ["src/render/renderer.ts:69-71", "src/render/renderer.ts:81-90", "src/render/renderer.ts:271-277"],
-    "problem": "계약 변경 필요(주석 문구만). 주석은 'CSS 크기 × devicePixelRatio(반올림)'인데 구현은 가장자리마다 × dpr을 1/64 격자에 맞춰 반올림한 차이를 쓴다. 위치가 소수이면 1 장치 화소까지 다르다(top 11.475, 높이 501.15, 배율 1.25: 주석 626, 구현·브라우저 627). 구현이 브라우저와 맞다",
-    "repro": "src/render/onion.test.ts의 '627·627·631행' 테스트 입력을 주석 식으로 계산하면 626",
-    "fix_hint": "types.ts:106 주석을 '브라우저가 캔버스를 그리는 장치 화소 크기: getBoundingClientRect()의 각 가장자리 × devicePixelRatio를 1/64 장치 화소 격자에 맞춰 반올림하고 오른쪽 − 왼쪽, 아래 − 위를 크기로 쓴다'로 바꾼다. N5의 CanvasMetrics 주석 개정과 함께 한다"
+    "problem": "이전부터. 효과 패널 select를 조작한 뒤 초점이 SELECT에 남아 keymap.ts:49 규칙으로 단축키가 무시된다(qa-int-r6-n3.mjs: KeyE 뒤 도구 pen).",
+    "fix_hint": "select의 change 뒤 fix-panel-focus와 같은 방식으로 초점을 해제한다."
   }
 ]
 ```

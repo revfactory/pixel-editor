@@ -5,7 +5,7 @@ import { autosaveApi } from './app/autosave';
 import { browserFilesApi } from './app/browser-files';
 import { dispatcherApi } from './app/dispatcher';
 import { fileActionsApi } from './app/file-actions';
-import type { AutosaveHandle, AutosaveRecord, BrowserFiles, StorageLike } from './app/types';
+import type { AutosaveHandle, AutosaveRecord, BrowserFiles, FileActionDeps, StorageLike } from './app/types';
 import { actionsApi } from './core/actions';
 import { documentApi } from './core/document';
 import { storeApi } from './core/store';
@@ -20,6 +20,8 @@ import type {
   StoreChange,
   ViewState,
 } from './core/types';
+import { DEBUG_AUTOSAVE_NONE } from './debug/types';
+import type { DebugAutosave } from './debug/types';
 import { rendererApi } from './render/renderer';
 import type { CanvasMetrics, RenderOverlay } from './render/types';
 import { viewportApi } from './render/viewport';
@@ -111,7 +113,13 @@ export interface AppCore {
   readonly tools: ToolRegistry;
   /** 캔버스 입력과 디버그 훅이 함께 쓰는 문맥(같은 객체여야 자동화 획이 실제 입력과 같은 경로를 거친다) */
   readonly toolContext: ToolContext;
+  /** 화면 버튼·메뉴·단축키·배너 버튼용. 파일 액션이 대화상자·파일 선택 창을 연다 */
   readonly dispatch: Dispatch;
+  /**
+   * (개정 6) 디버그 훅·MCP용. dispatch와 같은 store·배너·저장소를 쓰지만 파일 처리기가 interactive: false라
+   * 사람의 응답을 기다리는 창을 열지 않는다(D59). 실패는 상태 표시줄 오류 알림과 ok=false 결과로 알린다
+   */
+  readonly automationDispatch: Dispatch;
   /**
    * 시작할 때 한 번 부른다. 이전 자동 저장 기록이 없으면 바로 자동 저장을 시작하고,
    * 있으면 시작하지 않고 복원 배너를 보인다(배너의 [복원]·[버리기]가 끝난 뒤 hideBanner에서 시작한다)
@@ -120,6 +128,8 @@ export interface AppCore {
   isAutosaveRunning(): boolean;
   /** 페이지를 떠나기 직전 대기 중인 자동 저장을 바로 쓴다. 아직 시작하지 않았으면 아무것도 하지 않는다 */
   flushAutosave(): void;
+  /** (개정 6) 복원 배너 상태의 사본. 디버그 훅 summary().autosave로 나간다 */
+  autosaveStatus(): DebugAutosave;
 }
 
 export function createAppCore(deps: AppCoreDeps): AppCore {
@@ -138,11 +148,13 @@ export function createAppCore(deps: AppCoreDeps): AppCore {
   };
 
   let autosave: AutosaveHandle | null = null;
+  // 배너를 보일 때·숨길 때 함께 바꾼다. 훅은 이 값으로 배너가 떠 있는지 안다(MCP autosave_resolve 사전 확인)
+  let bannerState: DebugAutosave = DEBUG_AUTOSAVE_NONE;
 
-  function ensureAutosave(): void {
+  function ensureAutosave(): AutosaveHandle {
     // hideBanner는 [복원]·[버리기]·기록 없는 복원에서 여러 번 불릴 수 있다. 두 번 시작하면 변경마다 두 번 쓴다
-    if (autosave !== null) return;
-    autosave = autosaveApi.start(
+    if (autosave !== null) return autosave;
+    const handle = autosaveApi.start(
       store,
       storage,
       (text, level) => {
@@ -150,28 +162,39 @@ export function createAppCore(deps: AppCoreDeps): AppCore {
       },
       deps.autosaveDelayMs,
     );
+    autosave = handle;
+    return handle;
   }
 
   function hideBanner(): void {
     banner.hide();
-    ensureAutosave();
+    bannerState = DEBUG_AUTOSAVE_NONE;
+    const startedNow = autosave === null;
+    const handle = ensureAutosave();
+    // 배너가 떠 있는 동안 한 작업(사람·MCP)은 revision 변화가 자동 저장 구독 전에 지나가, 다음 변경 전까지 기록되지 않는다(D62).
+    // 이미 돌던 자동 저장은 그 변경을 보았으므로 다시 쓰지 않는다([복원] 뒤 [버리기]처럼 두 번째로 불린 경우).
+    // 기록이 남아 있으면 [복원]에 성공한 경우다. 저장소의 기록이 지금 문서와 같으므로 옛 기록을 덮어쓰지 않는다
+    if (startedNow && store.getState().dirty && autosaveApi.read(storage) === null) handle.saveNow();
   }
 
-  const fileActions = fileActionsApi.create({
+  const fileDeps: FileActionDeps = {
     store,
     dispatchCore,
     dialogs: deps.dialogs,
     files: deps.files,
     storage,
     hideBanner,
-  });
-  const dispatch = dispatcherApi.create(store, fileActions);
+  };
+  const dispatch = dispatcherApi.create(store, fileActionsApi.create(fileDeps));
+  // 같은 store·배너·저장소를 쓰므로 두 디스패처의 상태 변화(문서, 배너, 기록)는 같고 실패를 알리는 방법만 다르다
+  const automationDispatch = dispatcherApi.create(store, fileActionsApi.create({ ...fileDeps, interactive: false }));
 
   return {
     store,
     tools,
     toolContext,
     dispatch,
+    automationDispatch,
     startAutosave(): void {
       if (autosave !== null) return;
       const record = autosaveApi.read(storage);
@@ -181,11 +204,13 @@ export function createAppCore(deps: AppCoreDeps): AppCore {
       }
       // 배너가 떠 있는 동안 자동 저장하면 1초 뒤 옛 기록이 지금 문서로 덮여 [복원]이 옛 작업을 돌려주지 못한다(D32)
       banner.show(restoreBannerText(record), dispatch);
+      bannerState = { bannerVisible: true, savedAt: record.savedAt };
     },
     isAutosaveRunning: () => autosave !== null,
     flushAutosave(): void {
       autosave?.flush();
     },
+    autosaveStatus: () => ({ ...bannerState }),
   };
 }
 
@@ -344,6 +369,7 @@ function boot(page: Document): void {
   // 패널 배치. 오른쪽 열은 색, 팔레트, 미리보기, 레이어, 효과 순서다
   const ctx: PanelContext = { store, dispatch };
   const preview = createPreviewPanel(ctx);
+  const statusbar = createStatusbar(ctx);
   const placements: readonly (readonly [Panel, HTMLElement])[] = [
     [createMenubar(ctx), regions.menubar],
     [createToolbar(ctx), regions.toolbar],
@@ -353,7 +379,7 @@ function boot(page: Document): void {
     [createLayersPanel(ctx), regions.side],
     [createEffectsPanel(ctx), regions.side],
     [createTimelinePanel(ctx), regions.timeline],
-    [createStatusbar(ctx), regions.statusbar],
+    [statusbar, regions.statusbar],
   ];
   const panels: Panel[] = [];
   for (const [panel, host] of placements) {
@@ -443,14 +469,49 @@ function boot(page: Document): void {
   const canvasInput = canvasInputApi.attach({ canvas, store, dispatch, tools, toolContext, renderer });
   keymapApi.attach(win, dispatch, DEFAULT_KEYMAP, () => canvasInput.isBusy() || dialogs.isOpen());
 
-  // 개발 모드 디버그 훅. 배포 빌드에서는 이 분기와 훅 모듈이 빠진다(D19)
+  // 개발 모드 디버그 훅과 MCP 브리지 클라이언트. 배포 빌드에서는 이 분기와 두 모듈이 빠진다(D19, D44)
   if (import.meta.env.DEV) {
     import('./debug/hook')
-      .then(({ debugApi }) => {
-        debugApi.install(
-          { store, dispatch, tools, toolContext, renderer, previewFrame: () => preview.currentFrame() },
+      .then(async ({ debugApi }) => {
+        // 훅·MCP 경로는 대화상자를 열지 않는 디스패처를 쓴다. 화면 디스패처를 넘기면 autosave.restore 실패가
+        // 오류 대화상자를 열어 요청이 시간 초과로 끝나고 창이 남아 단축키를 막는다(N8, D59)
+        const api = debugApi.install(
+          {
+            store,
+            dispatch: core.automationDispatch,
+            tools,
+            toolContext,
+            renderer,
+            previewFrame: () => preview.currentFrame(),
+            autosave: () => core.autosaveStatus(),
+          },
           win,
         );
+        // 훅을 먼저 설치한다. 브리지 모듈을 불러오지 못해도 window.__pxe는 쓸 수 있다
+        const { bridgeClientApi } = await import('./debug/bridge-client');
+        // 연결 표시는 상태 표시줄 영역(regions.statusbar) 안, 상태 표시줄 패널 줄의 끝에 붙고 연결 중에만 보인다.
+        // 영역 요소는 flex가 아니라서 영역에 바로 붙이면 표시가 패널 아래 새 줄로 내려가 연결될 때마다 캔버스 높이가 줄어든다.
+        // 패널 요소(.pxe-status)는 flex 줄이고 칸 요소를 다시 만들지 않으므로(statusbar.ts) 표시의 margin-left: auto가 오른쪽 끝에 놓인다
+        const update = bridgeClientApi.mountIndicator(statusbar.el);
+        // 사람이 캔버스를 누르고 있는 동안 MCP 쓰기 요청은 탭 안에서 기다린다(N7). 대화상자 열림은 넣지 않는다(D60):
+        // 대화상자는 확인을 받은 뒤 액션을 보내므로 열려 있는 동안 문서를 쥐고 있지 않다
+        const startBridge = () =>
+          bridgeClientApi.start({
+            api,
+            pageUrl: win.location.href,
+            fetchStatus: bridgeClientApi.domStatusFetcher(win),
+            createSocket: bridgeClientApi.domSocketFactory(win),
+            onStatus: update,
+            isBusy: () => canvasInput.isBusy(),
+          });
+        let handle = startBridge();
+        win.addEventListener('pagehide', () => handle.stop());
+        // 뒤로 가기 캐시에서 페이지가 돌아오면 pagehide에서 멈춘 연결을 새로 시작한다(멈춘 핸들은 다시 시작하지 않는다)
+        win.addEventListener('pageshow', (e: PageTransitionEvent) => {
+          if (!e.persisted) return;
+          handle.stop();
+          handle = startBridge();
+        });
       })
       .catch(notifyError);
   }

@@ -1,0 +1,22 @@
+[
+  { "label": "실시간 연결 대기", "until": { "tool": "editor_status", "args": {}, "match": "\"current\":\\s*\"live\"", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "A 단계 대기", "until": { "tool": "editor_status", "args": {}, "match": "r6-phaseA", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "A01 상태(배너 없음)", "tool": "editor_status", "args": {} },
+  { "label": "A02 기록 없음 복원", "tool": "autosave_resolve", "args": { "op": "restore" }, "expectError": true },
+  { "label": "A03 A 끝", "tool": "notice_set", "args": { "op": "show", "text": "r6-A-done" } },
+  { "label": "A 뒤 대기", "sleep": 1500 },
+  { "label": "B 단계 대기", "until": { "tool": "editor_status", "args": {}, "match": "r6-phaseB", "timeoutMs": 40000, "intervalMs": 300 } },
+  { "label": "B01 상태(배너 있음)", "tool": "editor_status", "args": {} },
+  { "label": "B02 기록 복원", "tool": "autosave_resolve", "args": { "op": "restore" } },
+  { "label": "B03 복원 화소", "tool": "pixel_read", "args": { "points": [{ "x": 3, "y": 3 }] } },
+  { "label": "B04 B 끝", "tool": "notice_set", "args": { "op": "show", "text": "r6-B-done" } },
+  { "label": "B 뒤 대기", "sleep": 1500 },
+  { "label": "C 단계 대기", "until": { "tool": "editor_status", "args": {}, "match": "r6-phaseC", "timeoutMs": 40000, "intervalMs": 300 } },
+  { "label": "C01 상태(깨진 기록 배너)", "tool": "editor_status", "args": {} },
+  { "label": "C02 깨진 기록 복원", "tool": "autosave_resolve", "args": { "op": "restore" }, "expectError": true },
+  { "label": "C03 상태(배너 유지)", "tool": "editor_status", "args": {} },
+  { "label": "C04 배너 중 그리기", "tool": "draw_pixel_map", "args": { "rows": ["K"], "legend": { "K": "#08f8f8" }, "x": 6, "y": 6 } },
+  { "label": "C05 버리기", "tool": "autosave_resolve", "args": { "op": "discard" } },
+  { "label": "C06 C 끝", "tool": "notice_set", "args": { "op": "show", "text": "r6-C-done" } },
+  { "label": "C 뒤 대기", "sleep": 3000 }
+]

@@ -1,0 +1,14 @@
+[
+  { "label": "실시간 연결 대기", "until": { "tool": "editor_status", "args": {}, "match": "\"current\":\\s*\"live\"", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "D00 새 문서(저장됨 상태)", "tool": "doc_new", "args": { "width": 16, "height": 16, "name": "qa6-dlg", "discard": true } },
+  { "label": "대화상자 열림 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa6-dialog-open", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "D01 대화상자가 열린 동안 그리기", "tool": "draw_pixel_map", "args": { "rows": ["KKK", "KKK"], "legend": { "K": "#c808f8" }, "x": 4, "y": 4 } },
+  { "label": "D02 상태(dirty)", "tool": "editor_status", "args": {} },
+  { "label": "D03 그렸다고 알림", "tool": "notice_set", "args": { "op": "show", "text": "qa6-claude-drew" } },
+  { "label": "사람 확인 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa6-dlg-done", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "D04 상태(확인 뒤)", "tool": "editor_status", "args": {} },
+  { "label": "D05 Claude 화소 읽기", "tool": "pixel_read", "args": { "points": [{ "x": 4, "y": 4 }, { "x": 6, "y": 5 }] } },
+  { "label": "D06 실행 취소 시도", "tool": "edit_undo", "args": {}, "expectError": true },
+  { "label": "D07 끝 표시", "tool": "notice_set", "args": { "op": "show", "text": "qa6-dlg-end" } },
+  { "label": "대기", "sleep": 1500 }
+]

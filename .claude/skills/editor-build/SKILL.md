@@ -22,6 +22,7 @@ description: "픽셀 에디터 작업 계획(plan.json)의 항목 하나를 구�
 3. 계획의 `docs.architecture`에서 이 항목의 모듈 절과 모듈 경계 표
 4. 화소 알고리즘을 다루는 항목이면 `pixel-art-domain` 스킬의 `references/algorithms.md` 해당 절. 내보내기·파일 형식 항목이면 `references/export-formats.md`
 5. `reads`에 적힌 파일과 `depends_on` 항목이 만든 파일
+6. `owns`에 `src/mcp/` 파일, 브라우저 브리지 클라이언트, `.mcp.json`, `PxeDebugApi`를 넓히는 `src/debug/hook.ts` 변경이 있으면 `pixel-mcp` 스킬 전체. SDK 사용법은 그 스킬의 `references/sdk-notes.md`
 
 ## 3. 파일 규칙
 
@@ -39,6 +40,8 @@ description: "픽셀 에디터 작업 계획(plan.json)의 항목 하나를 구�
 
 - TypeScript strict 모드에서 오류가 없어야 한다. 모듈 경계에 `any`와 타입 단언(`as`)을 쓰지 않는다. 단언은 계약과 실제 값이 어긋나도 컴파일을 통과시키므로 경계 결함을 숨긴다.
 - `src/core/`와 `src/io/`의 순수 로직은 DOM, `window`, 캔버스를 쓰지 않는다. Node 환경의 Vitest로 검사하기 위해서다. PNG 인코딩은 `fast-png`처럼 Node에서도 동작하는 라이브러리를 쓴다.
+- `src/mcp/`는 반대로 Node에서만 실행되는 코드라 `node:fs`·`ws` 같은 Node API를 쓴다. 대신 DOM을 참조하는 `ui`·`render`·`main.ts`를 import하지 않고, 브라우저 코드는 `src/mcp/`를 import하지 않는다(`import type` 제외). 경계 규칙 전체는 `pixel-mcp` 스킬 1-1절에 있다.
+- MCP 서버가 불러오는 코드에서 `console.log`를 쓰지 않는다. stdout은 MCP 프로토콜 전용이라 로그 한 줄이 Claude Code와의 연결을 끊는다. 로그가 필요하면 `console.error`를 쓴다.
 - 문서 변경은 히스토리 명령을 통해서만 한다. 도구와 UI가 셀 버퍼를 직접 고치면 실행 취소에서 빠진다.
 - `pixel-art-domain` 스킬의 "픽셀 정확성 규칙"을 지킨다. 특히 캔버스 렌더링에는 `imageSmoothingEnabled = false`를 매번 다시 지정한다. 캔버스 크기를 바꾸면 이 값이 기본값(true)으로 돌아가기 때문이다.
 - 좌표는 정수로 다룬다. 화면 좌표를 화소 좌표로 바꿀 때 `Math.floor`를 쓴다.

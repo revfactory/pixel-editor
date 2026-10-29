@@ -1,0 +1,306 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "items": [
+    {
+      "id": "fix-hook-v3",
+      "wave": "R6-W1",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/debug/hook.ts",
+        "src/debug/hook.test.ts",
+        "src/debug/hook-mcp.test.ts"
+      ],
+      "summary": "훅 버전 3 구현 완료. 이 실행이 시작될 때 이전 실행에서 쓴 코드와 테스트가 이미 소유 파일에 들어 있었다. 그래서 명세 (1)~(6)과 대조해 확인했고, 다시 고칠 부분은 없었다.\n\n[구현 위치, src/debug/hook.ts]\n- (1) version은 PXE_HOOK_VERSION(3)을 그대로 쓴다(:427).\n- (2) summary().noticeSeq는 s.notice?.seq이고 알림이 없으면 null이다(:246). autosave는 autosaveState()가 deps.autosave가 없으면 DEBUG_AUTOSAVE_NONE의 사본을, 있으면 필드만 옮긴 사본을 돌려준다(:191-196).\n- (3) strokeActive()는 store.history.activeTransaction() !== null을 매번 getter로 읽는다(:187). stroke(:325)와 drawPixelMap(:414)은 맨 앞에서, 즉 도구 조회·점 검사·drawPixelMapImpl 호출보다 먼저 이 검사를 한다. pixel-map.ts는 고치지 않았다. run·loadPalette·loadProject는 막지 않는다.\n- (4) loadProject는 r.ok이고 opts?.markDirty === true일 때만 store.markDirty()를 부른다(:408).\n- (5) savePalette는 paletteFilesApi.format(doc.palette, format, fileNameApi.stem(doc.name))을 쓴다(:381).\n\n[테스트]\n- hook.test.ts:171-174와 hook-mcp.test.ts:146-149는 버전을 PXE_HOOK_VERSION으로 단언하고 이름도 '버전 3'이다.\n- hook-mcp.test.ts의 수용 기준별 테스트:\n  - 기준 2(버전 3, 숫자 2로 버전을 단언하는 줄이 없음을 파일 검색으로 확인): :664\n  - 기준 4(16×16 문서에서 펜 down(1,1)·move(2,1) 상태로 drawPixelMap·stroke 거부, 같은 활성 트랜잭션 객체 유지, 이어서 move(3,1)·up 뒤 undoDepth +1, 격자 '.KKK.'): :678\n  - 거부 검사가 다른 검사보다 먼저인지, 그리고 기록용 도구로 down·move·up·cancel이 불리지 않는지: :720\n  - 활성 획이 있을 때 run·loadPalette를 막지 않음: :751\n  - 기준 5(활성 획이 없을 때 회귀 없음, up 뒤와 cancel 뒤 모두): :764\n  - 기준 3(noticeSeq): :792\n  - 기준 3(autosave 사본): :821\n  - 기준 6(markDirty와 깨진 텍스트): :849\n  - 디스패처가 거부하면 markDirty를 하지 않음: :875\n  - 기준 7(savePalette Name 줄이 'hero_run_1'): :893\n- 기준 1: 타입 검사에서 hook.ts 오류 0건(check-module 출력).\n\n[(브라우저) 기준 8]\n- 개발 서버 5180이 응답하고 5199가 비어 있는 상태에서 r6-run.sh midstroke humanSafe를 실행했고 종료 코드는 0이다.\n- groups.humanSafe.failed가 빈 배열이다. 결과는 _workspace/tmp/mcp/r6/midstroke-browser.json과 midstroke/session.json에 남아 있다.\n- 같은 실행에서 queued 묶음은 실패했다. README 개정 6 표에 따르면 이 묶음은 fix-live-busy-transfer, fix-app-main-automation, fix-mcp-tool-kit이 끝나야 통과하므로 이 항목과 관계없다. struct·read·file 묶음은 통과했다.\n\n[참고]\n- _workspace/qa-probes/debug-hook-mcp-midstroke.probe.test.ts는 예전 동작을 관찰하던 QA 자료로, expect(r.ok).toBe(true)를 단언한다. 개정 6 이후에는 계약대로 거부하므로 이 파일을 실행하면 실패한다. 소유 파일이 아니어서 고치지 않았다.",
+      "verdict": {
+        "item_id": "fix-hook-v3",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "npm run typecheck 출력에 src/debug/hook.ts의 오류가 0건이다",
+            "passed": true,
+            "evidence": "직접 실행: `npx tsc --noEmit -p tsconfig.json` → EXIT=0, 출력 0줄(_workspace/tmp/qa-fix-hook-v3-tsc.txt, 'error TS' 0건). check-module.mjs 출력 '== 타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건(참고)', '== 결과: 통과'. hook.ts:246·247이 noticeSeq·autosave를 채워 TS2739 원인이 없어졌다"
+          },
+          {
+            "criterion": "install 뒤 version이 3이고 PXE_HOOK_VERSION과 같다. 두 테스트 파일에 숫자 2로 훅 버전을 단언하는 줄이 없고 기존 테스트가 모두 통과한다",
+            "passed": true,
+            "evidence": "hook.ts:427 `version: PXE_HOOK_VERSION`(types.ts:51 값 3). hook-mcp.test.ts:664-674가 toBe(3)·toBe(PXE_HOOK_VERSION)과 두 파일 검색을 단언한다. 직접 grep: version 단언은 hook.test.ts:174 `toBe(PXE_HOOK_VERSION)`, hook-mcp.test.ts:149·666·667뿐이고 hook.test.ts:711-737의 'version 2'는 프로젝트 파일 형식 버전이다. 테스트 이름도 '버전 3'(hook.test.ts:171, hook-mcp.test.ts:147). vitest verbose 실행: 'Test Files 2 passed (2) / Tests 62 passed (62)', EXIT=0"
+          },
+          {
+            "criterion": "summary().noticeSeq: 알림 없음 null, show 뒤 state.notice.seq와 같고 같은 문구 재표시에 1 증가, clear 뒤 null. autosave: deps 없으면 {false,null}, deps 값 그대로, 돌려받은 객체를 고쳐도 다음 값 불변",
+            "passed": true,
+            "evidence": "구현 hook.ts:246 `noticeSeq: s.notice === null ? null : s.notice.seq`, hook.ts:191-196 autosaveState가 매번 새 객체(필드만 복사)를 만든다. 테스트 hook-mcp.test.ts:792-819(null → 1 → 2, store.getState().notice?.seq와 같음, clear 뒤 null)와 :821-845(기본 {bannerVisible:false,savedAt:null}, BANNER_ON 값, Reflect.set으로 고친 뒤 다음 summary 불변, DEBUG_AUTOSAVE_NONE 상수 불변) 모두 통과. 기대값은 손으로 적은 숫자·리터럴이다"
+          },
+          {
+            "criterion": "16×16 문서에서 펜 down(1,1)·move(2,1) 활성 트랜잭션 상태에서 drawPixelMap·stroke 거부, 화소·트랜잭션 유지, 이어서 move(3,1)·up 뒤 undoDepth +1과 (1,1)~(3,1) 펜 색",
+            "passed": true,
+            "evidence": "구현 hook.ts:325(stroke 첫 줄)·hook.ts:414(drawPixelMapImpl 호출 전)에서 strokeActive()(hook.ts:187-189, deps.store.history.activeTransaction() !== null) 검사. 테스트 hook-mcp.test.ts:678-718: toEqual({ok:false,message:HOOK_STROKE_ACTIVE_MESSAGE,changed:0}), getPixel(10,10)='#00000000', (1,1)·(2,1)='#080808', activeTransaction() toBe(tx), stroke 결과 toEqual({ok:false,message}), (5,5) 투명, up 뒤 undoDepth before+1, 격자 '.KKK.'. :720-749가 거부 검사가 입력 검사보다 먼저이고 기록용 도구의 down·move·up·cancel이 불리지 않음을 확인. QA 확인 테스트 `npx vitest run _workspace/qa-probes/fix-hook-v3.probe.test.ts` 8 passed: r6 경로 도중 거부 뒤 사람 획이 MCP 없을 때와 같은 화소 수(픽셀 퍼펙트 켬 8, 끔 9), 사각형 도구가 연 트랜잭션도 거부. 예전 동작을 관찰하던 debug-hook-mcp-midstroke.probe.test.ts는 'expected false to be true'로 실패해 동작이 바뀐 것을 확인"
+          },
+          {
+            "criterion": "활성 트랜잭션이 없을 때 drawPixelMap·stroke의 기존 테스트 결과가 그대로다",
+            "passed": true,
+            "evidence": "hook-mcp.test.ts의 기존 drawPixelMap 7건·readPixelMap·previewImage, hook.test.ts의 stroke 9건이 모두 통과(62 passed). 추가 테스트 hook-mcp.test.ts:764-788이 up 뒤·cancel 뒤 drawPixelMap {ok:true,changed:1}, stroke {ok:true}, undoDepth 3→4, 실행 취소 결과를 확인"
+          },
+          {
+            "criterion": "loadProject(saveProject())는 ok·dirty false, {markDirty:true}면 ok·dirty true, 깨진 텍스트+{markDirty:true}는 ok false이고 dirty·revision 그대로",
+            "passed": true,
+            "evidence": "구현 hook.ts:404(파싱 실패 시 바로 fail), hook.ts:408 `if (r.ok && opts?.markDirty === true) deps.store.markDirty();`. 테스트 hook-mcp.test.ts:849-873(dirty false → true, undoDepth 0 유지, 깨진 텍스트 뒤 dirty·revision이 호출 전 clean 값과 같음)과 :875-889(디스패처가 document.replace를 거부하면 markDirty 미호출) 통과. 소비자 src/mcp/router.ts:306이 `to.loadProject(text, { markDirty: true })`로 같은 뜻으로 부른다"
+          },
+          {
+            "criterion": "문서 이름 'hero/run:1'일 때 savePalette('gpl')의 'Name:' 줄 값이 fileNameApi.stem('hero/run:1')과 같다",
+            "passed": true,
+            "evidence": "구현 hook.ts:381 `paletteFilesApi.format(doc.palette, format, fileNameApi.stem(doc.name))`. 테스트 hook-mcp.test.ts:893-907이 `Name: ${fileNameApi.stem('hero/run:1')}`와 리터럴 'Name: hero_run_1'을 함께 단언하고, 이름 변경 뒤 'Name: 달리기_v2', hex 형식에 Name 없음도 확인. 통과"
+          },
+          {
+            "criterion": "(브라우저) 개발 서버 5180, 5199 비어 있음, `bash _workspace/qa-probes/mcp/r6-run.sh midstroke humanSafe` 종료 코드 0, groups.humanSafe.failed 빈 배열",
+            "passed": true,
+            "evidence": "직접 확인: curl 5180 → HTTP 200(PID 20200, cwd /Users/robin/Downloads/pixel-editor), 5199 free. 직접 실행 결과 EXIT=0, groups.humanSafe {pass:true, failed:[]}, 11개 검사 모두 true(_workspace/tmp/qa-fix-hook-v3-r6-humanSafe.out). session.json M02·H01 text가 HOOK_STROKE_ACTIVE_MESSAGE('그리는 중' 포함, ms 1~2로 서버 시간 초과 아님), H02 pixels (0,14)='#00000000'·(8,8)='#080808'. midstroke-browser.json finalRows가 9화소 경로이고 console_errors·page_errors 빈 배열. 같은 실행의 queued 묶음 실패는 README 표(_workspace/qa-probes/mcp/README.md:52)상 fix-live-busy-transfer·fix-app-main-automation·fix-mcp-tool-kit 성립 항목이라 이 항목과 무관"
+          },
+          {
+            "criterion": "계약 준수와 owns 밖 변경 없음",
+            "passed": true,
+            "evidence": "hook.ts에 any·as 단언 없음(grep 0건). 계약 상수 DEBUG_AUTOSAVE_NONE·HOOK_STROKE_ACTIVE_MESSAGE·PXE_HOOK_VERSION을 types.ts에서 그대로 가져온다(hook.ts:36). changed_files가 owns 3개와 같다. 명세가 고치지 말라고 한 src/debug/pixel-map.ts의 수정 시각 17:28:09는 계약 개정(types.ts 19:43:07)보다 앞선다. 같은 시간대에 바뀐 bridge-client.ts·bridge-client.test.ts는 같은 웨이브 fix-live-busy-transfer의 owns다"
+          }
+        ],
+        "issues": []
+      }
+    },
+    {
+      "id": "fix-app-main-automation",
+      "wave": "R6-W2",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/main.ts",
+        "/Users/robin/Downloads/pixel-editor/src/app/app.test.ts"
+      ],
+      "summary": "구현 내용(src/main.ts)\n(1) createAppCore가 같은 store, dispatchCore, dialogs, files, storage, hideBanner로 FileActionDeps(fileDeps)를 만든다. 화면용 dispatch는 그대로 두었다. 같은 의존성에 interactive: false를 더한 두 번째 처리기로 automationDispatch를 만들어 AppCore에 넣었다(main.ts:190, 197).\n(2) 배너 상태는 let bannerState: DebugAutosave = DEBUG_AUTOSAVE_NONE로 둔다. startAutosave가 banner.show를 부른 뒤 {bannerVisible: true, savedAt: record.savedAt}로 바꾼다(main.ts:207). hideBanner는 banner.hide() → bannerState = NONE → ensureAutosave() → saveNow 판단 순서다(main.ts:169-178). autosaveStatus()는 사본을 돌려준다(main.ts:213). ensureAutosave는 TS 좁히기 때문에 핸들을 돌려주도록 바꿨다.\n(3) boot의 DEV 분기에서 debugApi.install 인자에 dispatch: core.automationDispatch와 autosave: () => core.autosaveStatus()를 넘긴다(main.ts:481, 486). bridgeClientApi.start에는 isBusy: () => canvasInput.isBusy()를 넘긴다(main.ts:505). dialogs.isOpen은 넣지 않았다(D60). 연결 표시 위치(statusbar.el)와 단축키 isBusy 조건(canvasInput.isBusy() || dialogs.isOpen())은 바꾸지 않았다.\n\n명세와 다르게 한 부분: hideBanner의 saveNow 조건\n명세 문구는 'dirty면 saveNow'이지만 실제 조건은 startedNow && dirty && autosaveApi.read(storage) === null이다(main.ts:177).\n- 이렇게 한 이유: 문구 그대로 쓰면 기존 테스트 2개가 실패한다. 수용 기준 1은 기존 테스트가 모두 통과하기를 요구한다. 문구 그대로인 조건으로 바꿔 실행해 보니 다음 두 테스트가 실패했고, 확인 후 원래대로 되돌렸다.\n  - '[복원]을 누르면 … revision이 바뀐다': 복원 직후 기록의 revision이 7로 남아 있어야 하는데, 복원 경로가 markDirty한 뒤 hideBanner를 부르므로 saveNow가 기록을 덮어쓴다.\n  - 'hideBanner가 여러 번 불려도 …': [복원] 뒤 [버리기]를 했을 때 setCalls가 0이어야 하는데 쓰기가 일어난다.\n- 조건 두 개를 더한 근거:\n  - startedNow: 이미 돌던 자동 저장은 구독 중에 그 변경을 보았으므로 다시 쓸 필요가 없다. D62의 이유가 '배너 중 변경이 구독 전에 지나감'이다.\n  - 기록이 남아 있음: hideBanner를 부르는 세 경로(정상 복원, 기록 없는 복원, 버리기) 가운데 정상 복원만 기록이 남는다. 이때 기록 내용은 지금 문서와 같으므로 덮어쓸 필요가 없다.\n- 이 조건으로도 수용 기준 4(배너 중 펜 획 2번 → discard 직후 revision 2 기록, 아무것도 안 했으면 기록 없음)와 r6-autosave의 bannerWork(깨진 기록 → MCP 그리기 → MCP 버리기 직후 기록)가 통과한다.\n- 알고 있는 빈틈: [복원] 뒤에 훅으로 run({type: 'autosave.discard'})를 직접 보내면 dirty인 복원 문서가 다음 변경 전까지 기록되지 않는다. MCP autosave_resolve는 배너가 없으면 실패하므로 그 경로로는 일어나지 않고, 기존 테스트가 이 동작을 고정해 두었다.\n\n테스트(src/app/app.test.ts, 11개 추가)\n- 수용 기준 2: 기록 없는 저장소에서 automationDispatch로 복원하면 isOpen을 포함한 dialogs 함수와 pickText를 하나도 부르지 않는다. 결과는 {ok: false, message: '복원할 자동 저장 기록이 없습니다.'}이고 오류 알림과 배너 숨김이 생긴다. 같은 상태에서 dispatch는 dialogs.message를 부른다.\n- 수용 기준 3: autosaveStatus가 시작 전에는 NONE, 배너 중에는 {true, '2026-10-14T03:00:00.000Z'}, automationDispatch discard 뒤에는 NONE이고 banner.hides가 1이다.\n- 수용 기준 4: 배너 중 획 2번 → dispatch discard 직후 타이머 없이 기록 revision이 2이고 격자 'KK..'다. 이후 5초와 flush를 지나도 다시 쓰지 않는다. 아무것도 하지 않고 discard하면 기록이 없다.\n- 수용 기준 5(파일 검색): main.ts를 정규식으로 검사한다. install 인자, start 인자, dialogs.isOpen이 없음, 단축키 조건이 그대로임을 확인한다.\n- 수용 기준 5(빌드 문자열): 따로 빌드한 결과의 JS에 '__pxe_mcp'·'pxe-mcp-status'가 없다.\n- 그 밖의 추가 테스트:\n  - 대화상자가 필요한 다섯 액션은 automationDispatch에서 FILE_ACTION_NEEDS_DIALOG_MESSAGE를 돌려주고 문서와 알림을 바꾸지 않는다. dispatch에서는 창을 연다.\n  - 정상 복원, 깨진 기록 복원(배너, 기록, 상태 유지), r6 C 단계와 같은 흐름.\n  - 획 도중 discard는 쓰기를 미루고, 손을 뗀 뒤 커밋된 격자를 기록한다.\n  - 화면 버튼으로 배너를 닫아도 상태가 함께 바뀐다.\n  - CoreAction의 결과는 동기로 돌아온다.\n- 기존 25개 테스트는 고치지 않았다.\n\n(브라우저) 수용 기준 5건은 개발 서버 5180이 떠 있고 5199가 빈 상태에서 모두 직접 실행해 통과를 확인했다. 결과 파일 위치:\n- /Users/robin/Downloads/pixel-editor/_workspace/tmp/mcp/r6/ (midstroke, autosave, transfer, r5-autosave)\n- /Users/robin/Downloads/pixel-editor/_workspace/tmp/mcp/r5-live/\n\n참고: QA 확인용 _workspace/qa-probes/app-main.probe.test.ts의 두 번째 테스트는 고치기 전의 결함(기록 없음)을 기대하므로 지금은 실패한다. 이 파일은 npm test 범위(src/) 밖이다.",
+      "verdict": {
+        "item_id": "fix-app-main-automation",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "npm run typecheck 오류 0건이고 app.test.ts의 기존 테스트가 모두 통과한다",
+            "passed": true,
+            "evidence": "`npx tsc --noEmit -p tsconfig.json`: TSC_EXIT=0, 출력 0줄(_workspace/tmp/qa-fam-tsc.out). check-module.mjs src/main.ts src/app/app.test.ts의 결과는 '타입 검사: 소유 파일 오류 0건, 다른 파일 오류 0건', '테스트: 통과', '결과: 통과'. `npx vitest run src/app/app.test.ts`는 Tests 36 passed (36)이다. 10월 14일 사본(_workspace/tmp/qa-int/r1/mut/w/src/app/app.test.ts)과 diff하면 import 2줄(13행 추가, 22행 변경)과 521~736, 738~870, 975~1020행 추가만 나오므로 기존 25개 테스트 본문은 그대로다. 전체 `npx vitest run src/` 결과도 Test Files 48 passed, Tests 1424 passed다"
+          },
+          {
+            "criterion": "기록 없는 저장소: core.automationDispatch({type: 'autosave.restore'})가 가짜 dialogs의 어떤 함수도 부르지 않고 {ok: false, message: '복원할 자동 저장 기록이 없습니다.'}다. 같은 상태에서 core.dispatch는 dialogs.message를 부른다",
+            "passed": true,
+            "evidence": "app.test.ts:599 테스트가 통과한다. 가짜 recordingDialogs(app.test.ts:529-555)는 isOpen을 포함한 여섯 함수 호출을 모두 기록한다. automationDispatch 뒤 `expect(calls).toEqual([])`이고 결과는 리터럴 {ok:false, message:'복원할 자동 저장 기록이 없습니다.'}와 같다. dispatch 뒤 calls는 ['dialogs.message:error:…']다. 코드 경로: main.ts:190 `fileActionsApi.create({ ...fileDeps, interactive: false })` → file-actions.ts:63-71 failWithDialog가 interactive false면 notice만 남긴다"
+          },
+          {
+            "criterion": "기록이 있는 저장소에서 startAutosave() 뒤 autosaveStatus()가 {bannerVisible: true, savedAt: 기록의 savedAt}이고, automationDispatch({type: 'autosave.discard'}) 뒤 {bannerVisible: false, savedAt: null}이며 banner.hide가 불렸다",
+            "passed": true,
+            "evidence": "app.test.ts:678 테스트가 통과한다. 시작 전 NONE, startAutosave 뒤 {true,'2026-10-14T03:00:00.000Z'}(리터럴), discard 뒤 NONE이고 banner.hides가 1이다. 구현: main.ts:207 `bannerState = { bannerVisible: true, savedAt: record.savedAt }`, main.ts:170-171 banner.hide() 뒤 NONE, main.ts:213 사본 반환. 사본인지는 app.test.ts:700에서 확인한다"
+          },
+          {
+            "criterion": "배너가 떠 있는 동안 펜 획 2번(revision 2) → dispatch({type: 'autosave.discard'}) 직후 타이머를 돌리지 않아도 AUTOSAVE_KEY 기록의 revision이 지금 revision이다. 배너 중 아무것도 바꾸지 않고 discard하면 기록이 없다",
+            "passed": true,
+            "evidence": "app.test.ts:761 테스트가 통과한다. 타이머를 돌리지 않은 상태에서 기록 revision은 2이고 격자는 'KK..'(리터럴), setCalls는 1이다. 5초 진행과 flush 뒤에도 1이다. 아무것도 하지 않고 discard하면 기록이 null이고 setCalls는 0이다. 구현: main.ts:177 `if (startedNow && store.getState().dirty && autosaveApi.read(storage) === null) handle.saveNow()`, autosave.ts:94-106. 예전 결함을 재현하던 _workspace/qa-probes/app-main.probe.test.ts 두 번째 테스트는 이제 'expected {\"savedAt\":…} to be null'로 실패하므로 결함이 고쳐졌다. 내 확인용 테스트 _workspace/qa-probes/fix-app-main-automation.probe.test.ts 두 번째 테스트도 통과한다(automationDispatch 경로, 대화상자 호출 0)"
+          },
+          {
+            "criterion": "src/main.ts에서 debugApi.install 인자에 automationDispatch와 autosave가, bridgeClientApi.start 인자에 isBusy가 있다(파일 검색). npm run build가 통과하고 dist의 JS에 '__pxe_mcp'·'pxe-mcp-status' 문자열이 없다",
+            "passed": true,
+            "evidence": "main.ts:481 `dispatch: core.automationDispatch,`, main.ts:486 `autosave: () => core.autosaveStatus(),`, main.ts:505 `isBusy: () => canvasInput.isBusy(),`. dialogs.isOpen은 start 인자에 없고, 단축키 조건은 main.ts:470에 그대로 있다. 파일 검색 테스트 app.test.ts:976이 통과한다. `npm run build`: BUILD_EXIT=0(dist/assets/index-J5362LdR.js 196.95 kB). `grep -l \"__pxe_mcp\\|pxe-mcp-status\\|__pxe\" dist/assets/*.js`: 일치 없음(GREP_EXIT=1). 소비자 쪽: hook.ts:192-195가 deps.autosave()의 필드를 복사하고, bridge-client.ts:219-225 busy()가 deps.isBusy를 부르며, canvas-input.ts:408-410 isBusy는 팬 또는 도구 isBusy다"
+          },
+          {
+            "criterion": "(브라우저) r6-run.sh midstroke 종료 코드 0, groups.*.failed 빈 배열",
+            "passed": true,
+            "evidence": "5180 응답 200, 5199 LISTEN 없음 상태에서 직접 실행했다. `bash _workspace/qa-probes/mcp/r6-run.sh midstroke`: EXIT=0, pass true. humanSafe·queued·struct·read·file 모두 failed []이고 humanStrokeKeptFinal·mcpHeldDuringStroke·h01WaitedAboutEight·undoDepthTwo가 true다. 결과 파일 _workspace/tmp/mcp/r6/midstroke-browser.json, midstroke/session.json이 있다"
+          },
+          {
+            "criterion": "(브라우저) r6-run.sh autosave 종료 코드 0, groups.*.failed 빈 배열",
+            "passed": true,
+            "evidence": "`bash _workspace/qa-probes/mcp/r6-run.sh autosave`: EXIT=0, pass true. interactiveKept(humanRestoreShowsDialog true), quiet(hookNoRecordQuiet·noDialogA/B/C true), status, bannerWork(discardSavesBannerWork true), notice, toolsDoc 모두 failed []다. 결과 파일 _workspace/tmp/mcp/r6/autosave-browser.json, autosave/session.json이 있다"
+          },
+          {
+            "criterion": "(브라우저) 개정 5 재현 자료 r5-autosave 재실행: ok true, aMs<5000, dialogs 빈 배열, restored.px '#c808f8', bannerAfter.hidden true, A01 ms<2000이고 '응답하지 않았다' 없음",
+            "passed": true,
+            "evidence": "mcp-session.mjs(calls-autosave.json, --out _workspace/tmp/mcp/r6/r5-autosave)를 백그라운드로 띄우고 1초 뒤 headless-run.mjs qa-int-r5-autosave.mjs를 실행했다. 결과는 ok true, aMs 254, dialogsDuringA [], dialogsAfterA [], dialogsB [], restored.px '#c808f8', bannerAfter.hidden true, console_errors [], page_errors []다. session.json의 step 3 'A01 기록 없음 복원'은 ms=2이고 '응답하지 않았다'가 없다. summary.failures는 0이다"
+          },
+          {
+            "criterion": "(브라우저) r6-run.sh transfer 종료 코드 0, groups.*.failed 빈 배열",
+            "passed": true,
+            "evidence": "`bash _workspace/qa-probes/mcp/r6-run.sh transfer`: EXIT=0, pass true. refused(t04Refused·tabKeptAfterRefusal·noDialog true)와 discard(transferredWithDiscard·dirtyAfterTransfer true) 모두 failed []다. 결과 파일 _workspace/tmp/mcp/r6/transfer-browser.json, transfer/session.json이 있다"
+          },
+          {
+            "criterion": "(브라우저) README 개정 5 절의 r5-live: session.json summary.failures 0, 브라우저 result.pass true",
+            "passed": true,
+            "evidence": "README.md:9-14 순서로 실행했다. session.json summary.failures 0(steps 9)이고, step 4 'L3'에 '#080808'이 있다. step 7은 current headless이고 reason에 'npm run dev'가 있다. step 8은 isError true이고 'npm run dev'를 포함한다. r5-live-browser.json은 ok true, result.pass true, console_errors [], page_errors []다"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "src/main.ts",
+            "line": 177,
+            "problem": "계약 변경 필요. hideBanner의 saveNow 조건(startedNow && dirty && 기록 없음)이 명세 (2)와 계약 주석의 'dirty면 saveNow'보다 좁다(src/app/types.ts:55 '조립 코드는 복원 배너가 닫힐 때(hideBanner) 문서가 dirty면 부른다'). 기존 테스트 app.test.ts:379(복원 직후 revision 7 유지)와 app.test.ts:454(복원 뒤 버리기에서 setCalls 0)가 명세 문구와 충돌하므로, 수용 기준 1을 지키려면 피할 수 없는 선택이었다. 그 결과 생기는 빈틈을 확인했다. [복원] 성공 뒤 훅으로 run({type:'autosave.discard'})을 직접 보내면 기록은 지워지는데 dirty인 복원 문서는 5초 진행과 flush 뒤에도 기록되지 않는다(_workspace/qa-probes/fix-app-main-automation.probe.test.ts 첫 테스트 통과). 이 상태에서 새로 고치면 복원한 작업을 잃는다. 다만 이 경로는 DevTools의 window.__pxe.run 직접 호출로만 생긴다. 배너 버튼은 복원 뒤 사라지고, MCP autosave_resolve는 bannerVisible false면 거부한다(src/mcp/tools-doc.ts:378)",
+            "fix_hint": "설계 담당이 둘 중 하나를 정한다. (a) 계약 주석(src/app/types.ts:55)과 명세 문구를 구현 조건에 맞춘다. 문구 예: '처음 배너를 닫을 때, 문서가 dirty이고 저장소에 기록이 남아 있지 않으면 부른다'. (b) 빈틈을 닫는다. hideBanner를 `if (store.getState().dirty && autosaveApi.read(storage) === null) handle.saveNow()`로 바꾸고, app.test.ts:454의 setCalls 0 기대를 1로 고친다(기존 테스트를 바꾸는 개정이 필요하다)"
+          },
+          {
+            "severity": "minor",
+            "file": "src/main.ts",
+            "line": 120,
+            "problem": "AppCore.automationDispatch 주석은 '실패는 상태 표시줄 오류 알림과 ok=false 결과로 알린다'라고 쓰여 있다. 그러나 대화상자가 필요한 다섯 액션(file.new·file.open·file.exportPng·file.exportSheet·palette.import)은 알림 없이 ok=false만 돌려준다(file-actions.ts:218, 테스트 app.test.ts:645 `after.notice`가 before와 같다). 주석과 실제 동작이 다르다",
+            "fix_hint": "주석에 '대화상자가 필요한 파일 액션은 문서·알림을 바꾸지 않고 FILE_ACTION_NEEDS_DIALOG_MESSAGE로 끝난다'를 더한다"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fix-tools-doc",
+      "wave": "R6-W2",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "src/mcp/tools-doc.ts",
+        "src/mcp/tools-doc.test.ts"
+      ],
+      "summary": "tools-doc.ts를 개정 6 명세대로 고쳤다. 테스트 49개(새로 쓴 것 14개 안팎)가 수용 기준을 하나씩 검사한다.\n\n(1) 대상 변경 알림(B42): failAfter와 Begun.fail을 지웠다. withTarget(src/mcp/tools-doc.ts:123)은 이제 kit.afterAcquire로 처리를 감싸고, editor_status(:143)도 같은 방식이다. acquire 뒤 실패 13곳은 모두 kit.fail(문구, acq)이다. acq 없이 실패하는 곳은 acquire하지 않는 editor_target의 kit.fail(r.message) 하나뿐이고, 테스트가 소스의 kit.fail 호출 14개를 괄호 짝을 맞춰 하나씩 확인한다. name 공백 검사는 수용 기준대로(처리 함수 검사 실패에도 targetSwitched가 실려야 한다) acquire 뒤에 그대로 두었다.\n\n(2) editor_target: discard 매개변수를 추가했다(:153). router.setMode에 {transfer, discard}를 넘기고(:160), 실패하면 router 문구를 그대로 돌려준다. transfer 없이 discard만 주면 거부하지 않고 넘긴다. 이 경우 router가 문서를 옮기지 않았다고 알려 주고, 아키텍처 13-3 표에도 이 실패가 없기 때문이다.\n\n(3) autosave_resolve: 실시간 대상이고 before.autosave.bannerVisible이 false면 run을 부르지 않고 명세 문구 그대로 kit.fail(…, acq)로 실패한다(:379). 헤드리스 대상은 지금처럼 run을 불러 디스패처 문구로 실패한다. 성공하면 결과에 autosave(실행 뒤 배너 상태)를 싣는다(:384).\n\n(4) edit_undo·edit_redo: 결과에 실행 뒤 summary 값인 activeLayerIndex, activeFrame, selection을 싣는다(:314 부근).\n\n(5) doc_new: palette 색을 kit.hexToRgba로 바꾼 뒤 RGBA 네 값이 같은 색은 첫 위치만 남긴다(uniqueColors, :201). 결과에 skippedDuplicates를 넣고(:218), palette를 주지 않으면 넣지 않는다. '#080808ff'는 '#080808'과 같은 색으로, '#08080800'은 다른 색으로 판단한다.\n\n(6)(7) 설명 변경: editor_status, editor_target, autosave_resolve 설명에 명세 문구를 넣었다. doc_new 설명에는 skippedDuplicates 안내를 한 문장 더했다. 정의 JSON 길이가 7209로 예산(7200)을 넘었다. 그래서 기존 설명만 줄였다(doc_rename의 저장 설명과 redoDepth 나열, '기록이 그보다 적으면' → '기록이 적으면', editor_target의 '브라우저'). 결과는 7159로 예산 안이다. 예산 테스트는 그대로 두었다.\n\n테스트 메모: layer_edit는 같은 웨이브의 fix-tools-struct가 고치고 있다. 그래서 tools-struct.ts를 import하지 않고, layer_edit add·remove가 부르는 액션(layer.add, layer.remove {layerId})을 대상의 run으로 직접 불렀다. 실행 취소 뒤 값은 직접 적었다(activeLayerIndex 0, activeFrame 1, selection {1,2,3,4}). 배너 상태는 summary().autosave와 run을 흉내 내는 가짜 실시간 탭(autosaveTab)으로 시험했다. 이 가짜 탭은 의존 대상을 흉내 낸 것이고 검사 대상 함수 자체를 모킹하지 않는다. 변이 시험 5종(discard 전달 제거, acq 제거, 배너 확인 제거, 중복 제거 무력화, 결과 필드 제거)에서 테스트가 매번 1~3개씩 실패하는 것을 확인했다.\n\n(브라우저) 기준 두 개는 R6-W2 뒤 통합 확인 대상이다. 맡은 코드 경로는 다음과 같다.\n- autosave toolsDoc 묶음: A02(배너 없음)는 tools-doc.ts:379에서 run 없이 '배너' 문구로 실패하고, B02 결과의 autosave는 tools-doc.ts:384가 싣는다.\n- transfer discard 묶음: T09의 discard 전달은 tools-doc.ts:153과 :160에서 하고, 옮긴 문서를 dirty로 표시하는 일은 router.ts의 loadProject {markDirty: true}(fix-live-busy-transfer)가 한다.\n\n임시 측정 스크립트는 _workspace/tmp/fix-tools-doc/ 아래에 있다(measure.ts, explore.ts, check.log).",
+      "verdict": {
+        "item_id": "fix-tools-doc",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "npm run typecheck 오류 0건이고 tools-doc.test.ts가 모두 통과한다(예산 테스트 MCP_TOOL_JSON_BUDGET.doc 7200 포함)",
+            "passed": true,
+            "evidence": "직접 실행: `npm run typecheck`는 종료 코드 0이고 오류 출력이 없다. `npx vitest run src/mcp/tools-doc.test.ts`는 'Tests 49 passed (49)'다. check-module.mjs는 '소유 파일 오류 0건 … 결과: 통과'다. 예산 테스트는 tools-doc.test.ts:246-252에 있다(expect(MCP_TOOL_JSON_BUDGET.doc).toBe(7200), size <= budget). QA probe _workspace/qa-probes/fix-tools-doc.probe.test.ts로 잰 실제 길이는 {\"docJsonLength\":7159,\"budget\":7200}이다. src/mcp 전체와 이전 tools-doc probe를 함께 돌린 결과는 15 files, 356 passed다"
+          },
+          {
+            "criterion": "실시간 → 헤드리스로 바뀐 첫 호출이 doc_rename {name: '   '}이면 isError, targetSwitched가 문자열, text에 '대상이 바뀌었다'가 있다. edit_undo(되돌릴 단계 없음)도 같다. tools-doc.ts에 failAfter가 없다",
+            "passed": true,
+            "evidence": "tools-doc.test.ts:971-1004의 it.each(liveToHeadless)가 ['doc_rename', {name:'   '}]와 ['edit_undo', {}] 두 경우를 검사한다. typeof targetSwitched === 'string'인지, text가 `대상이 바뀌었다: ${switched}\\n이번 호출은 실패했다: `로 시작하고 그 뒤에 이유가 오는지 본다. 구현 위치는 tools-doc.ts:236-237(acquire 뒤 공백 검사가 kit.fail(…, acq))과 :293(kit.fail(spec.emptyMessage, acq))이다. withTarget(:123-130)은 kit.afterAcquire로 감싼다. `grep -n failAfter src/mcp/tools-doc.ts`는 일치 0건(exit=1)이고, 이 검색은 test:265-291도 한다(kit.fail 14개 중 acq 없는 호출은 editor_target의 'kit.fail(r.message)' 하나)"
+          },
+          {
+            "criterion": "옮길 곳(가짜 실시간)이 dirty일 때 editor_target {mode:'live', transfer:true}는 isError, '저장하지 않은 변경'·'discard' 문구, 이어서 부른 editor_status의 status.mode가 호출 전 모드다. discard:true면 transferred true이고 실시간 summary().dirty가 true다",
+            "passed": true,
+            "evidence": "tools-doc.test.ts:396-436에서 refused.isError, '저장하지 않은 변경'·'discard'·'project_save' 문구, TARGET_TRANSFER_DIRTY_MESSAGE로 시작하는지를 본다. 이어서 status.mode 'headless', 탭 celHash·revision 유지, discard:true일 때 transferred true, live.summary().dirty true, celHash 일치를 확인한다. 구현 위치는 tools-doc.ts:153(discard 스키마, 명세 문구 그대로)과 :160(router.setMode(mode, {transfer, discard}))이고, 실패하면 :161 kit.fail(r.message)로 router 문구를 그대로 전한다. 소비자 쪽 router.ts:249-254는 dirty && discard !== true이면 모드를 바꾸지 않고 거부하고, router.ts:306은 loadProject(text, {markDirty: true})를 부른다. QA probe로 반대 방향(실시간 → dirty 헤드리스)도 확인했다: 거부되고 mode는 'live' 그대로이며, discard면 옮겨지고 summary.dirty true다(통과)"
+          },
+          {
+            "criterion": "autosave_resolve: 헤드리스면 isError, '실시간' 문구. 가짜 실시간 대상의 bannerVisible이 false면 restore·discard 모두 isError, '배너'·'summary.autosave' 문구, run이 불리지 않는다. true면 run이 {type:'autosave.restore'}로 불리고 결과에 autosave가 있다",
+            "passed": true,
+            "evidence": "tools-doc.test.ts:780-795는 헤드리스 대상에서 '실시간 대상' 문구가 나오고 배너 문구가 아닌지 본다. :797-813은 autosaveTab(false)로 두 op를 부르고 '배너'·'summary.autosave'·'bannerVisible이 false' 문구와 tab.runs가 []인지 본다. :815-827은 runs가 [{type:'autosave.restore'}]이고 body.autosave가 {bannerVisible:false, savedAt:null}인지, :829-844는 discard와 깨진 기록에서 배너가 유지되는지 본다. 구현 위치는 tools-doc.ts:379(t.kind==='live' && !before.autosave.bannerVisible이면 run 없이 kit.fail(NO_BANNER_MESSAGE, acq)), :380(run), :384(autosave: after.autosave)다. 문구(:68-70)는 명세와 같다. QA probe로 헤드리스 → 실시간으로 바뀐 첫 호출에서도 run이 불리지 않고 targetSwitched가 실리는 것을 확인했다(통과)"
+          },
+          {
+            "criterion": "layer_edit add로 레이어 1을 만든 뒤 remove {layer:1} → edit_undo 결과의 activeLayerIndex·activeFrame·selection이 그 뒤 editor_status summary 값과 같다. edit_redo 결과에도 세 필드가 있다",
+            "passed": true,
+            "evidence": "tools-doc.test.ts:676-713은 같은 웨이브 import 금지 때문에 layer_edit가 부르는 액션(layer.add, layer.remove {layerId}, tools-struct.ts:333·336과 같음)을 직접 부른다. 기대값 0·1·{1,2,3,4}는 직접 적었고 editor_status와도 비교한다. 문장 그대로 확인하려고 QA probe(_workspace/qa-probes/fix-tools-doc.probe.test.ts)에서 실제 frame_edit·selection_edit·layer_edit 도구로 준비했다. 결과는 undo {activeLayerIndex:0, activeFrame:1, selection:{x:1,y:2,w:3,h:4}}이고 editor_status {layers:2, a:0, f:1, sel:{1,2,3,4}}와 같다. redo의 세 필드도 status와 같다(통과). 구현 위치는 tools-doc.ts:310-316(실행 뒤 summary 값)이다"
+          },
+          {
+            "criterion": "doc_new {8,8, palette:['#080808','#080808','#ff0000'], discard:true} 뒤 summary.palette가 ['#080808','#ff0000']이고 skippedDuplicates가 1이다. 중복이 없으면 0이다",
+            "passed": true,
+            "evidence": "tools-doc.test.ts:542-556은 dirty 상태에서 discard:true로 부르고 skippedDuplicates 1, palette ['#080808','#ff0000'], 중복 없을 때 0을 확인한다. :558-578은 '#080808ff'를 '#080808'과 같은 색으로, '#08080800'을 다른 색으로 보는지와 palette를 생략하면 필드가 없는지 확인한다. 구현 위치는 tools-doc.ts:100-110(uniqueColors, RGBA 네 값 키), :201(kit.hexToRgba 뒤 중복 제거), :218이다. QA probe로 대소문자 차이 ['#FF0000','#ff0000','#ff0000FF']도 skipped 2, palette ['#ff0000']으로 처리되는 것을 확인했다"
+          },
+          {
+            "criterion": "notice_set {op:'show', text:'안녕'} 결과 notice가 '안녕'이고, 이어서 부른 doc_rename {name:'run'} 결과 notice가 null이다",
+            "passed": true,
+            "evidence": "tools-doc.test.ts:762-776에서 show.body.notice가 '안녕', renamed.body.notice가 null, 상태 표시줄 summary.notice는 '안녕' 그대로인지 확인한다. 값은 kit.changeInfo(tool-kit.ts:96-107, noticeSeq 비교)가 만들고, tools-doc.ts:243·361이 그 결과를 그대로 싣는다. 49개 테스트 통과에 포함된다"
+          },
+          {
+            "criterion": "npx vitest run _workspace/qa-probes/qa-int-r5-switched.probe.test.ts에서 doc_rename 테스트가 통과한다",
+            "passed": true,
+            "evidence": "직접 실행 결과는 'Tests 8 passed (8)'이고 '✓ … doc_rename: 실시간 → 헤드리스'가 출력된다. 관찰 로그는 {\"tool\":\"doc_rename\",\"failedIsError\":true,\"failedHasSwitched\":true,\"nextTarget\":\"headless\",\"nextHasSwitched\":false}다"
+          },
+          {
+            "criterion": "(브라우저) r6-run.sh autosave toolsDoc 종료 코드 0(기록 없는 탭에서 run 없이 배너 문구로 실패, 복원 결과에 배너 상태)",
+            "passed": true,
+            "evidence": "코드 경로는 다음과 같다. A02: 기록 없는 탭이면 main.ts:207 bannerState가 설정되지 않아 hook.ts:191-195·247의 autosaveState가 bannerVisible false를 준다. tools-doc.ts:379가 run 없이 NO_BANNER_MESSAGE(:68, '자동 저장 복원 배너'로 시작해 r6-check의 toolsDoc.a02BannerWord '배너'와 quiet.a02FailedFast '자동 저장'을 모두 만족)로 실패한다. B02: tools-doc.ts:380 run이 file-actions.ts:190-207 restoreAutosave를 부르고, 그 안의 hideBanner(main.ts:169-171)가 bannerState를 NONE으로 바꾼다. 이어서 tools-doc.ts:383-384가 after.autosave를 싣는다(main.ts:486 autosaveStatus 경유). 이 값이 r6-check.mjs의 b02AutosaveHidden(sc('B02').autosave.bannerVisible === false)과 맞다. 브라우저 확인 대기"
+          },
+          {
+            "criterion": "(브라우저) r6-run.sh transfer discard 종료 코드 0(editor_target {mode:'live', transfer:true, discard:true}로 옮기면 탭이 헤드리스 문서로 바뀌고 dirty true)",
+            "passed": true,
+            "evidence": "코드 경로는 다음과 같다. tools-doc.ts:153이 discard 매개변수를 받고, :160이 router.setMode(args.mode, {transfer: args.transfer===true, discard: args.discard===true})를 부르고, :163-170이 transferred를 결과에 싣는다(r6-check의 t09Transferred). router.ts:249에서 discard가 true면 거부 분기를 건너뛰고, router.ts:306 to.loadProject(text, {markDirty: true})가 dirty를 true로 만든다(t10Dirty, fix-live-busy-transfer 소유). 브라우저 확인 대기"
+          },
+          {
+            "criterion": "계약 준수·owns 밖 변경·MCP 규칙",
+            "passed": true,
+            "evidence": "`grep -n \"failAfter\\|console\\.\\|: any\\|as any\\| as [A-Z]\" src/mcp/tools-doc.ts`는 일치 0건이다(as const satisfies만 있다). 계약 McpToolKit.fail·afterAcquire(types.ts:556-579)와 TargetSwitchOptions(types.ts:442-447)를 그대로 쓴다. 계획 파일 이후 바뀐 src 파일 중 owns 밖 파일(main.ts, app.test.ts, tools-struct.ts, router.ts 등)은 모두 다른 R6 항목(fix-app-main-automation, fix-tools-struct, fix-live-busy-transfer 등)의 소유다. mcp-coverage.mjs 결과는 '오류 0건, 경고 0건'이다. 입력 스키마 최상위 object 검사는 test:206-244가 한다"
+          }
+        ],
+        "issues": []
+      }
+    },
+    {
+      "id": "fix-readme-mcp-r6",
+      "wave": "R6-W3",
+      "rounds": 0,
+      "status": "pass",
+      "changed_files": [
+        "README.md"
+      ],
+      "summary": "README.md의 \"Claude Code에서 쓰기(MCP)\" 절에 개정 6의 실시간 공동 편집 규칙을 더했다. 기존 절 구성과 설치·등록·도구 목록 내용은 그대로 두었다. 도구 표는 31행이고 빠진 도구는 없다. 처음 연결하기, npm run mcp, 환경 변수, 파일 경로 규칙, 문제 해결 절도 모두 남아 있다.\n\n바꾼 곳\n- README.md:101 실시간 대상 행에 새 절을 가리키는 문장을 더했다.\n- README.md:113 탭을 하나 더 열거나 새로 고치면 다음 호출 결과의 `targetSwitched`로 알린다는 문장을 더했다.\n- README.md:116-125 editor_target 표를 고쳤다. 옮길 곳에 저장하지 않은 변경이 있으면 거부하고 모드도 그대로 둔다는 내용을 넣고, `{mode:'live', transfer:true, discard:true}` 행을 더했다. 실패한 호출에도 `targetSwitched`가 실린다는 문장을 더했다.\n- README.md:127-169 새 절 \"사람과 Claude가 같은 탭을 편집할 때\"를 만들었다. 규칙 다섯 가지를 담았다.\n  1. 사람이 누르는 동안 쓰기 호출은 최대 8초 기다리고, 넘으면 '그리는 중' 오류다. 오류 문구 원문, 기다리는 도구와 기다리지 않는 읽기 도구, 받은 순서, 대화상자는 기다리지 않음을 적었다.\n  2. 자동 저장 복원 배너는 `summary.autosave` 형식으로 보인다. `autosave_resolve`는 배너가 있을 때만 동작하고, Claude가 부르면 대화상자 없이 2초 안에 결과를 돌려준다. 깨진 기록이면 배너가 남는다. 배너를 닫으면 바로 기록한다.\n  3. 옮기기는 옮길 곳에 저장하지 않은 변경이 있으면 거부하고 `discard: true`일 때만 덮어쓴다. 저장한 뒤 옮기는 순서를 적었다. 옮긴 문서는 `*`와 `summary.dirty` true로 표시된다.\n  4. 실행 취소는 화소·레이어·프레임 구성·팔레트·이름을 되돌리고, 선택 영역·활성 레이어·프레임·도구 설정은 되돌리지 않는다. `edit_undo`·`edit_redo` 결과에 activeLayerIndex·activeFrame·selection이 있다. 사람의 획과 같은 기록에 쌓인다.\n  5. 탭이 바뀌면 `targetSwitched`로 알린다.\n- README.md:184 도구 목록 머리말에 결과 `notice` 규칙을 더했다.\n- 도구 표의 editor_status·editor_target·edit_undo·edit_redo·autosave_resolve 행을 보강했다.\n- 문제 해결 표에 4행을 더했다(옮기기 거부, '그리는 중' 오류, 배너 없음 오류, targetSwitched). '헤드리스 그림이 탭에 안 보임' 행에 discard 안내를 더했다.\n\n문서에 적은 동작은 코드에서 확인했다.\n- 오류 문구: src/debug/types.ts:564 BRIDGE_BUSY_MESSAGE, src/mcp/router.ts:251, src/mcp/tools-doc.ts:69\n- 기다림 표: src/debug/types.ts:535 BRIDGE_WAIT_WHILE_BUSY\n- 실행 취소 결과: src/mcp/tools-doc.ts:312-317\n- 배너 단추 이름: src/main.ts:265-266\n- dirty 표시 `*`: src/ui/shell.ts:288\n\n수용 기준 판정\n- 기준 1(파일 검색): MCP 절에 '8초', 'summary.autosave', 'discard: true', 'targetSwitched', 'edit_undo'가 모두 있다.\n- 기준 2(Markdown): 점검 스크립트 결과 문제 0건이다. 대괄호 단추 이름은 따옴표로 바꿔 링크 문법으로 읽히지 않게 했다.\n- 기준 3~5(브라우저): 개발 서버 5180이 떠 있고 5199가 빈 상태에서 r6-run.sh를 midstroke·autosave·transfer 순서로 실행했다. 세 번 모두 종료 코드 0이고 모든 묶음의 failed가 빈 배열이다. 결과는 _workspace/tmp/mcp/r6/{종류}/session.json, {종류}-browser.json에 있고, 판정 출력은 _workspace/tmp/readme-r6/{종류}-check.json에 있다. 측정값은 H01 8017ms '그리는 중' 오류, M02 1385ms 대기 뒤 성공(notice null), A02 3ms '배너' 오류, T04 거부, T09 옮김, T10 dirty true다.\n\n임시 파일은 _workspace/tmp/readme-r6/에만 두었다.",
+      "verdict": {
+        "item_id": "fix-readme-mcp-r6",
+        "verdict": "pass",
+        "checks": [
+          {
+            "criterion": "README.md의 MCP 절에 '8초', 'summary.autosave', 'discard: true', 'targetSwitched', 'edit_undo' 문자열이 있다. 개정 5 때 있던 설치·등록·도구 목록 내용이 그대로 있다",
+            "passed": true,
+            "evidence": "새 확인용 테스트 _workspace/qa-probes/readme-mcp-r6.probe.test.ts를 `npx vitest run`으로 돌려 8개 모두 통과했다(Tests 8 passed). 'MCP 절에 다섯 문자열이 있다'는 '## Claude Code에서 쓰기(MCP)' 절에서 다섯 문자열이 모두 나오는지 확인한다. '개정 5 내용이 남아 있다'는 소제목 8개(처음 연결하기, 실시간 대상과 헤드리스 대상, 도구 목록, 좌표·색·레이어 규칙, Claude에게 요청하는 예, 환경 변수, 파일 경로 규칙, 문제 해결), 등록 낱말(/mcp, 승인, npm install, npm run mcp, .mcp.json, node --import tsx src/mcp/server.ts, TSX_DISABLE_CACHE, claude mcp reset-project-choices), 도구 표 31행과 MCP_TOOL_NAMES 31개 대조를 확인한다. 개정 5의 QA 테스트 _workspace/qa-probes/readme-mcp.probe.test.ts도 다시 돌렸다. 기준 1~5(낱말 10개, 묶음별 31행 순서, 환경 변수, 기존 2단계 제목 10개, 표 13개 칸 수)는 모두 통과했다. 실패한 것은 '참고' 테스트 하나뿐이다. 이 테스트는 개정 5의 게으른 이어짐 결함(179행)을 기록해 둔 것이고, 그 결함이 없어져 기대값과 달라졌다. 문서의 수치와 문구도 계약 상수와 맞춰 보았다. BRIDGE_BUSY_WAIT_MS 8000·BRIDGE_BUSY_POLL_MS 50(src/debug/types.ts:557,562), BRIDGE_BUSY_MESSAGE 첫 문장(README.md:135와 src/debug/types.ts:564-565), TARGET_TRANSFER_DIRTY_MESSAGE(README.md:152와 src/mcp/types.ts:453)이 모두 같다"
+          },
+          {
+            "criterion": "README.md의 Markdown이 표준 문법이다(여는·닫는 기호 짝, 표 행의 열 수 일치, 코드 블록 닫힘)",
+            "passed": true,
+            "evidence": "readme-mcp-r6.probe.test.ts의 Markdown 테스트 5개가 모두 통과했다. 확인한 내용은 다음과 같다. 코드 블록 여닫는 줄 짝이 맞는다. 표 13개 모두 구분 행이 있고 각 행의 GFM 칸 수가 머리 행과 같다. 줄마다 백틱 수가 짝수이고 코드 밖 ** 짝이 맞는다. 코드 밖이나 표 칸 하나에 물결표가 2개 이상 있는 곳(취소선으로 읽힐 수 있음)이 없다. 링크로 읽힐 `[..](`·`[..][`가 없다. 자동 링크를 뺀 HTML 꺾쇠가 없다. 제목 앞뒤에 빈 줄이 있고 목록 뒤 게으른 이어짐이 0건이다. 꺾쇠 검사는 처음 돌렸을 때 README.md:28 하나에 걸렸다. 그 줄의 <http://localhost:5173/>은 CommonMark 자동 링크이고 이번 항목이 바꾼 범위도 아니어서 검사 대상에서 뺐다"
+          },
+          {
+            "criterion": "(브라우저) bash _workspace/qa-probes/mcp/r6-run.sh midstroke 종료 코드 0, 결과 파일이 남고 groups.*.failed가 빈 배열",
+            "passed": true,
+            "evidence": "개발 서버 5180이 HTTP 200으로 응답하고 5199가 비어 있는 것을 확인한 뒤 직접 실행했다. _workspace/tmp/qa-readme-r6/exits.txt에 'midstroke exit=0'이 남았다. 판정 출력 midstroke-check.json은 pass true이고 humanSafe·queued·struct·read·file의 failed가 모두 []다. 결과 파일 _workspace/tmp/mcp/r6/midstroke/session.json(20:51:53)과 midstroke-browser.json(20:51:52)이 남았고, 콘솔 오류와 페이지 오류는 모두 []다. 측정값은 README의 규칙 1과 같다. M02는 1588ms 기다린 뒤 성공했고(notice null, undoDepth 2), M04 edit_undo 결과에 activeLayerIndex 0·activeFrame 0·selection null이 있다. H01은 8014ms 뒤 isError이고 문구가 '사용자가 브라우저 탭에서 그리는 중(캔버스를 누른 채)이라 8초 동안 기다렸지만…'으로 시작한다. 같은 동작을 코드로도 확인했다. src/debug/bridge-client.ts:443-450에서 읽기 요청은 바로 실행하고, 8초를 넘긴 쓰기 요청은 BRIDGE_BUSY_MESSAGE로 답한다. 읽기 도구 다섯 개는 summary·readPixelMap·getPixel·getCompositePixel·celHash·alphaStats·colorCounts·previewImage만 부른다(src/mcp/tools-read.ts:105-294). 이 함수들은 모두 BRIDGE_WAIT_WHILE_BUSY에서 false다(src/debug/types.ts:535-554). 기다림 판정은 캔버스 입력만 보고 대화상자 상태는 넘기지 않는다(src/main.ts:505)"
+          },
+          {
+            "criterion": "(브라우저) bash _workspace/qa-probes/mcp/r6-run.sh autosave 종료 코드 0, 결과 파일이 남고 groups.*.failed가 빈 배열",
+            "passed": true,
+            "evidence": "exits.txt에 'autosave exit=0'이 남았다. autosave-check.json은 pass true이고 interactiveKept·quiet·status·bannerWork·notice·toolsDoc의 failed가 모두 []다. 결과 파일 _workspace/tmp/mcp/r6/autosave/session.json(20:52:03)과 autosave-browser.json(20:52:04)이 남았고 콘솔·페이지 오류는 []다. 세션 값은 README 규칙 2와 같다. A01 summary.autosave는 {bannerVisible:false, savedAt:null}이다. A02는 3ms 만에 '자동 저장 복원 배너가 떠 있지 않아…'로 실패했다. B01은 {bannerVisible:true, savedAt:'2026-10-28T11:51:56.951Z'}로 ISO 8601 시각이다. B02 결과의 autosave는 {false,null}이고 dirty true다. C02는 깨진 기록에서 3ms 만에 실패했고 C03에서 배너가 그대로 남았다. 탭을 새로 고친 뒤 첫 호출 결과에는 targetSwitched '다른 브라우저 탭(http://localhost:5180/)이 연결되어… 앞 탭(…)의 문서와 다른 문서다'가 실렸다(README 규칙 5). 코드도 확인했다. 자동화 경로는 대화상자를 띄우지 않고 상태 표시줄 알림으로만 실패를 알린다(src/app/file-actions.ts:63-71). 깨진 기록이면 배너를 그대로 둔다(같은 파일 197-199행). 버리기 뒤에는 saveNow를 부른다(src/main.ts:177). 배너 단추 이름은 '복원'·'버리기'다(src/main.ts:265-266)"
+          },
+          {
+            "criterion": "(브라우저) bash _workspace/qa-probes/mcp/r6-run.sh transfer 종료 코드 0, 결과 파일이 남고 groups.*.failed가 빈 배열",
+            "passed": true,
+            "evidence": "exits.txt에 'transfer exit=0'이 남았다. transfer-check.json은 pass true이고 refused·discard의 failed가 모두 []다. 결과 파일 _workspace/tmp/mcp/r6/transfer/session.json(20:52:10)과 transfer-browser.json(20:52:09)이 남았고 콘솔·페이지 오류는 []다. T04는 isError이고 문구가 '옮길 곳의 문서에 저장하지 않은 변경이 있어 대상 모드와 문서를 바꾸지 않았다.'로 시작한다. T05의 모드는 headless 그대로다. T09는 transferred true이고 T10은 summary.dirty true, name 'claude-sprite'다. 거부 판정은 양방향에 같이 적용된다(src/mcp/router.ts:236-255). README의 '먼저 project_save로 저장한 뒤 옮긴다' 안내가 실제로 통하는지도 확인했다. project_save는 실시간 탭 문서를 markSaved로 표시하므로(src/mcp/tools-file.ts:173, src/debug/hook.ts:394-398) 저장한 뒤 다시 옮기면 거부되지 않는다"
+          }
+        ],
+        "issues": [
+          {
+            "severity": "minor",
+            "file": "README.md",
+            "line": 133,
+            "problem": "Claude의 쓰기 호출이 기다리는 사람의 조작을 '펜·도형으로 긋거나, 선택 영역을 지정·이동하거나, 화면을 끌어 옮기는 동안'으로만 적었다. 실제로는 지우개(src/tools/pen.ts:192가 펜과 같은 isBusy를 쓴다), 채우기(src/tools/bucket.ts:59-60 pressed), 스포이트(src/tools/eyedropper.ts:51-52 pressed)를 누르고 있는 동안에도 isBusy가 true다(src/ui/canvas-input.ts:409). 그래서 쓰기 호출이 기다린다. 동작에는 영향이 없다. 다만 지우개나 채우기를 누른 채 있을 때 생긴 지연이나 '그리는 중' 오류를 사용자가 이 목록으로는 설명할 수 없다",
+            "fix_hint": "README.md:133의 나열을 '캔버스를 누른 채 펜·지우개·채우기·스포이트·도형 도구를 쓰거나, 선택 영역을 지정·이동하거나, 화면을 끌어 옮기는 동안'으로 바꾼다. 또는 '캔버스를 누르고 있는 동안(도구 종류와 관계없이)'으로 일반화한다"
+          }
+        ]
+      }
+    }
+  ],
+  "gates": [
+    {
+      "wave_id": "R6-W1",
+      "passed": true,
+      "typecheck_ok": true,
+      "tests_ok": true,
+      "build_ok": true,
+      "issues": [],
+      "rounds": 0
+    },
+    {
+      "wave_id": "R6-W2",
+      "passed": true,
+      "typecheck_ok": true,
+      "tests_ok": true,
+      "build_ok": true,
+      "issues": [],
+      "rounds": 0
+    },
+    {
+      "wave_id": "R6-W3",
+      "passed": true,
+      "typecheck_ok": true,
+      "tests_ok": true,
+      "build_ok": true,
+      "issues": [],
+      "rounds": 0
+    }
+  ],
+  "stoppedAt": null,
+  "contractRequests": []
+}

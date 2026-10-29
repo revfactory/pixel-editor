@@ -1,5 +1,6 @@
 // 파일 액션 처리(app-file-actions). 대화상자·파일 선택·내려받기·자동 저장 기록이 필요한 FileAction을 처리한다.
 // 문서 변경은 직접 하지 않고 CoreAction(document.new·document.replace·palette.set)을 dispatchCore로 보낸다.
+// (개정 6) deps.interactive가 false면 자동화(디버그 훅·MCP) 경로라 대화상자·파일 선택 창을 열지 않는다.
 import type { ActionResult, CoreAction, FileAction, NoticeLevel, PaletteFormat, PixelDocument } from '../core/types';
 import { exportApi } from '../io/export';
 import { fileNameApi } from '../io/filename';
@@ -7,6 +8,7 @@ import { paletteFilesApi } from '../io/palette-files';
 import { projectApi } from '../io/project';
 import type { ExportedFile } from '../io/types';
 import { autosaveApi } from './autosave';
+import { FILE_ACTION_NEEDS_DIALOG_MESSAGE } from './types';
 import type { FileActionDeps, FileActionHandler, FileActionsApi } from './types';
 
 const OK: ActionResult = { ok: true };
@@ -18,6 +20,14 @@ const PALETTE_ACCEPT = '.hex,.gpl';
 const JSON_MIME = 'application/json';
 const TEXT_MIME = 'text/plain';
 const PALETTE_FORMATS: readonly PaletteFormat[] = ['hex', 'gpl'];
+/** 사람이 고르거나 확인해야만 진행되는 액션. 자동화 경로에서는 응답할 사람이 없어 실행하지 않는다 */
+const NEEDS_DIALOG: ReadonlySet<FileAction['type']> = new Set<FileAction['type']>([
+  'file.new',
+  'file.open',
+  'file.exportPng',
+  'file.exportSheet',
+  'palette.import',
+]);
 
 function fail(message: string): ActionResult {
   return { ok: false, message };
@@ -39,13 +49,26 @@ function utf8(text: string): Uint8Array {
 
 function create(deps: FileActionDeps): FileActionHandler {
   const { store, dispatchCore, dialogs, files, storage, hideBanner } = deps;
+  // 생략하면 화면 경로(대화상자 사용)다. 기존 조립 코드·테스트가 값을 넘기지 않아도 동작이 바뀌지 않게 한다
+  const interactive = deps.interactive !== false;
 
   function notice(level: NoticeLevel, text: string): void {
     dispatchCore({ type: 'notice.show', level, text });
   }
 
-  /** 오류 대화상자를 보인 뒤 ok=false로 끝낸다. 대화상자가 실패해도 원래 오류 문구를 돌려준다 */
+  /**
+   * 오류 대화상자를 보인 뒤 ok=false로 끝낸다. 대화상자가 실패해도 원래 오류 문구를 돌려준다.
+   * 자동화 경로에서는 대화상자를 닫을 사람이 없어 호출이 끝나지 않으므로(N8) 상태 표시줄 알림만 남긴다
+   */
   async function failWithDialog(message: string): Promise<ActionResult> {
+    if (!interactive) {
+      try {
+        notice('error', message);
+      } catch {
+        // 알림이 실패해도 호출한 쪽은 원래 오류 문구를 받아야 한다
+      }
+      return fail(message);
+    }
     try {
       await dialogs.message(message, 'error');
     } catch {
@@ -191,6 +214,8 @@ function create(deps: FileActionDeps): FileActionHandler {
   }
 
   async function handle(action: FileAction): Promise<ActionResult> {
+    // 문서·알림을 바꾸지 않고 끝낸다. 자동화 쪽은 결과 문구로 전용 훅 함수를 안내받는다
+    if (!interactive && NEEDS_DIALOG.has(action.type)) return fail(FILE_ACTION_NEEDS_DIALOG_MESSAGE);
     switch (action.type) {
       case 'file.new':
         return newFile();

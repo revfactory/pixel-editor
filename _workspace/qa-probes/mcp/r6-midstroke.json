@@ -1,0 +1,19 @@
+[
+  { "label": "실시간 연결 대기", "until": { "tool": "editor_status", "args": {}, "match": "\"current\":\\s*\"live\"", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "M01 새 문서", "tool": "doc_new", "args": { "width": 16, "height": 16, "name": "r6-mid", "discard": true } },
+  { "label": "사람 획 시작 대기", "until": { "tool": "editor_status", "args": {}, "match": "r6-stroking", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "M02 획 도중 격자 그리기", "tool": "draw_pixel_map", "args": { "rows": ["KK", "KK"], "legend": { "K": "#c808f8" }, "x": 12, "y": 12 } },
+  { "label": "사람 획 끝 대기", "until": { "tool": "editor_status", "args": {}, "match": "r6-stroke-done", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "M03 셀 읽기", "tool": "read_pixel_map", "args": {} },
+  { "label": "M04 실행 취소 1", "tool": "edit_undo", "args": {} },
+  { "label": "M05 셀 읽기", "tool": "read_pixel_map", "args": {} },
+  { "label": "M06 2단계 시작 표시", "tool": "doc_rename", "args": { "name": "r6-phase2" } },
+  { "label": "오래 누르기 시작 대기", "until": { "tool": "editor_status", "args": {}, "match": "r6-holding", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "H01 오래 누르는 동안 격자 그리기", "tool": "draw_pixel_map", "args": { "rows": ["K"], "legend": { "K": "#c808f8" }, "x": 0, "y": 14 }, "expectError": true },
+  { "label": "손 뗌 대기", "until": { "tool": "editor_status", "args": {}, "match": "r6-released", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "H02 화소 확인", "tool": "pixel_read", "args": { "points": [{ "x": 0, "y": 14 }, { "x": 8, "y": 8 }] } },
+  { "label": "P01 팔레트 중복 설정", "tool": "palette_edit", "args": { "op": "set", "colors": ["#080808", "#080808", "#c808f8"] } },
+  { "label": "F01 PNG 내보내기", "tool": "export_png", "args": { "path": "_workspace/tmp/mcp/r6-midstroke-export.png", "overwrite": true } },
+  { "label": "H03 끝 표시", "tool": "doc_rename", "args": { "name": "r6-done" } },
+  { "label": "탭이 끝 표시를 읽을 때까지", "sleep": 2000 }
+]

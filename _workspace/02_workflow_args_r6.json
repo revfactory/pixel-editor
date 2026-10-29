@@ -1,0 +1,200 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "planRevision": 6,
+  "maxFixRounds": 2,
+  "maxGateFixRounds": 1,
+  "fallbackAgentTypes": false,
+  "waves": [
+    {
+      "id": "R6-W1",
+      "title": "개정 6: 계약 변경 타입·테스트 오류 해소와 실시간 안전 기초(훅 버전 3, 도구 도우미, 파일 액션 자동화 모드, 브리지 대기·옮기기 확인)",
+      "items": [
+        {
+          "id": "fix-hook-v3",
+          "title": "훅 버전 3: 요약에 알림 번호·자동 저장 배너 상태, 활성 획이 있을 때 stroke·drawPixelMap 거부, loadProject markDirty, 팔레트 이름 줄기(N4)",
+          "owns": [
+            "src/debug/hook.ts",
+            "src/debug/hook.test.ts",
+            "src/debug/hook-mcp.test.ts"
+          ],
+          "depends_on": [
+            "debug-hook-mcp",
+            "fix-io-filenames",
+            "io-project-palette"
+          ]
+        },
+        {
+          "id": "fix-mcp-tool-kit",
+          "title": "도구 도우미: 실패 결과에도 대상 변경 알림(fail의 acquired, afterAcquire), 결과 notice는 그 호출이 만든 알림만(noticeSeq)",
+          "owns": [
+            "src/mcp/tool-kit.ts",
+            "src/mcp/tool-kit.test.ts"
+          ],
+          "depends_on": [
+            "mcp-tool-kit",
+            "tools-doc"
+          ]
+        },
+        {
+          "id": "fix-file-actions-quiet",
+          "title": "파일 액션 자동화 모드(interactive false: 대화상자 없이 실패 알림)와 자동 저장 saveNow",
+          "owns": [
+            "src/app/file-actions.ts",
+            "src/app/autosave.ts",
+            "src/app/file-actions.test.ts"
+          ],
+          "depends_on": [
+            "app-file-actions",
+            "fix-store-mark-dirty"
+          ]
+        },
+        {
+          "id": "fix-bridge-server-tests",
+          "title": "브리지 서버 테스트의 훅 버전 단언을 PXE_HOOK_VERSION으로, 개정 5 탭(버전 2) 거부 확인",
+          "owns": [
+            "src/mcp/bridge-server.test.ts"
+          ],
+          "depends_on": [
+            "mcp-bridge-server"
+          ]
+        },
+        {
+          "id": "fix-live-busy-transfer",
+          "title": "실시간 공동 편집 안전: 브리지 클라이언트가 사람 획 동안 쓰기 요청을 미룸(N7), 대상 옮기기 전 저장 안 됨 확인·옮긴 뒤 dirty(N9), 탭 바뀜 알림",
+          "owns": [
+            "src/debug/bridge-client.ts",
+            "src/debug/bridge-client.test.ts",
+            "src/mcp/router.ts",
+            "src/mcp/router.test.ts",
+            "src/mcp/live.test.ts"
+          ],
+          "depends_on": [
+            "debug-bridge-client",
+            "mcp-router",
+            "mcp-server",
+            "mcp-headless",
+            "mcp-bridge-server",
+            "mcp-files",
+            "ui-input"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R6-W2",
+      "title": "개정 6: 브라우저 조립과 MCP 도구 묶음 수정",
+      "items": [
+        {
+          "id": "fix-app-main-automation",
+          "title": "브라우저 조립: 훅에 대화상자 없는 자동화 디스패처·배너 상태 연결, 브리지에 isBusy, 배너 닫을 때 saveNow",
+          "owns": [
+            "src/main.ts",
+            "src/app/app.test.ts"
+          ],
+          "depends_on": [
+            "app-main",
+            "app-main-mcp-bridge",
+            "fix-file-actions-quiet",
+            "fix-hook-v3",
+            "fix-live-busy-transfer",
+            "ui-input"
+          ]
+        },
+        {
+          "id": "fix-tools-doc",
+          "title": "문서 도구: 대상 변경 알림 통일, editor_target discard, autosave_resolve 배너 확인, 실행 취소 결과에 선택·활성 레이어·프레임, doc_new 팔레트 중복 제거",
+          "owns": [
+            "src/mcp/tools-doc.ts",
+            "src/mcp/tools-doc.test.ts"
+          ],
+          "depends_on": [
+            "tools-doc",
+            "fix-mcp-tool-kit",
+            "fix-live-busy-transfer",
+            "mcp-headless",
+            "mcp-files",
+            "fix-hook-v3"
+          ]
+        },
+        {
+          "id": "fix-tools-draw",
+          "title": "그리기 도구: 대상 변경 알림(B42), effect_replace_color 설명(원본 먼저 내보내기)",
+          "owns": [
+            "src/mcp/tools-draw.ts",
+            "src/mcp/tools-draw.test.ts"
+          ],
+          "depends_on": [
+            "tools-draw",
+            "fix-mcp-tool-kit",
+            "fix-live-busy-transfer",
+            "mcp-headless",
+            "mcp-files"
+          ]
+        },
+        {
+          "id": "fix-tools-struct",
+          "title": "구조 도구: 대상 변경 알림(B42), palette_edit 중복 색 규칙 통일(set 중복 제거, update는 다른 칸에 있는 색 거부)",
+          "owns": [
+            "src/mcp/tools-struct.ts",
+            "src/mcp/tools-struct.test.ts"
+          ],
+          "depends_on": [
+            "tools-struct",
+            "fix-mcp-tool-kit",
+            "fix-live-busy-transfer",
+            "mcp-headless",
+            "mcp-files"
+          ]
+        },
+        {
+          "id": "fix-tools-read",
+          "title": "읽기 도구: 대상 변경 알림(B42), view_image 설명(여러 프레임은 maxSize 1024·grid false)",
+          "owns": [
+            "src/mcp/tools-read.ts",
+            "src/mcp/tools-read.test.ts"
+          ],
+          "depends_on": [
+            "tools-read",
+            "fix-mcp-tool-kit",
+            "fix-live-busy-transfer",
+            "mcp-headless",
+            "mcp-files"
+          ]
+        },
+        {
+          "id": "fix-tools-file",
+          "title": "파일 도구: 대상 변경 알림(B42)",
+          "owns": [
+            "src/mcp/tools-file.ts",
+            "src/mcp/tools-file.test.ts"
+          ],
+          "depends_on": [
+            "tools-file",
+            "fix-mcp-tool-kit",
+            "fix-live-busy-transfer",
+            "mcp-headless",
+            "mcp-files"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R6-W3",
+      "title": "개정 6: README 안내",
+      "items": [
+        {
+          "id": "fix-readme-mcp-r6",
+          "title": "README MCP 안내 개정 6: 실시간 공동 편집 규칙(사람 획 대기 8초, 자동 저장 배너, 옮기기 discard, 실행 취소 범위)",
+          "owns": [
+            "README.md"
+          ],
+          "depends_on": [
+            "readme-mcp",
+            "fix-app-main-automation",
+            "fix-tools-doc"
+          ]
+        }
+      ]
+    }
+  ]
+}

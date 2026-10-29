@@ -462,6 +462,383 @@
         "src/render/viewport.ts",
         "src/render/pointer-mapping.test.ts"
       ]
+    },
+    "debug-hook-mcp": {
+      "status": "pass",
+      "wave": "R5-W1",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/debug/hook-mcp.test.ts:321 spec에 있는 규칙 3개를 검사하는 테스트가 없다. 변이 시험(_workspace/qa-probes/debug-hook-mcp-mut-run.mjs)에서 hook-mcp.test.ts가 놓친 변이: (m9) 범례 값 null 칸이 이미 칠한 화소를 투명으로 지워도 통과한다. 모든 null 사례가 빈 셀에서만 실행되기 때문이다. (m21) 가로 주선(원본 y가 8의 배수)을 무시해도 통과한다. (m25) 배율 식에서 (n−1)×gap 항을 빼도 통과한다. 6프레임 32×32에서는 두 식의 결과가 모두 2이기 때문이다. 지금 구현은 세 규칙을 모두 지킨다. QA 확인 테스트(_workspace/qa-probes/debug-hook-mcp.probe.test.ts) 17개가 통과했고, 이 테스트는 세 변이를 모두 잡는다",
+        "src/debug/pixel-map.ts:156 사용자가 브라우저에서 획을 긋는 도중(활성 트랜잭션이 있을 때)에 실시간 대상으로 drawPixelMap이 들어오면, history.beginTransaction이 그 획을 알림 없이 취소한다. 관찰 테스트(_workspace/qa-probes/debug-hook-mcp-midstroke.probe.test.ts) 결과 펜으로 칠한 (0,0)이 '#00000000'으로 돌아갔고, 저장소 알림은 commit 한 번뿐이었다. changed가 0이면 commit 알림도 없어서, 취소된 획의 화소가 다음 다시 그리기 전까지 화면에 남는다. actions.ts는 같은 경우 cancelStroke(actions.ts:191-196)로 tx.cancel 뒤 notifyLivePixels를 부른다. spec이 정한 순서(beginTransaction → tx.cel → commit)는 지켰고 헤드리스 대상에서는 생기지 않는 경우다"
+      ],
+      "changed_files": [
+        "src/debug/hook.ts",
+        "src/debug/pixel-map.ts",
+        "src/debug/preview-image.ts",
+        "src/debug/hook.test.ts",
+        "src/debug/hook-mcp.test.ts"
+      ]
+    },
+    "mcp-files": {
+      "status": "pass",
+      "wave": "R5-W1",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/files.ts:129 R 안에 R 밖 파일과 하드 링크된 파일이 있으면 write(…, true)가 그 링크를 통해 R 밖 파일 내용을 바꾼다. QA 확인용 테스트 '하드 링크'(_workspace/qa-probes/mcp-files.probe.test.ts)에서 outside/secret.txt가 '원본'에서 '바뀜'으로 바뀌었다. 명세는 심볼릭 링크만 요구하므로 수용 기준 위반은 아니지만, 이 모듈이 프로젝트 폴더 밖 쓰기를 막는 마지막 확인 지점이라는 목적과 어긋난다. 하드 링크가 미리 프로젝트 안에 있어야 하므로 실제 위험은 낮다.",
+        "src/mcp/files.ts:75 빈 경로 오류 문구에 root가 없다. 계약 주석(src/mcp/types.ts의 resolve 설명)은 빈 경로를 포함한 Error 문구에 받은 경로와 root를 넣으라고 적었다. 수용 기준은 앞의 두 경우만 요구하므로 판정에는 영향이 없다. QA 확인용 테스트에서 hasRoot false로 기록했다."
+      ],
+      "changed_files": [
+        "src/mcp/files.ts",
+        "src/mcp/files.test.ts"
+      ]
+    },
+    "mcp-bridge-server": {
+      "status": "pass",
+      "wave": "R5-W1",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/bridge-server.ts:236 hello 대기 시간 초과나 hello 전 메시지 때문에 연결을 거절할 때 socket.close(1008)로 정상 종료만 요청한다. 닫기 프레임에 답하지 않는 클라이언트는 ws 8.22.0의 closeTimeout 기본값(30000ms) 동안 TCP 연결을 계속 잡고 있을 수 있다. 명세가 정한 동작('닫는다')과 테스트는 충족한다.",
+        "src/mcp/bridge-server.ts:299 함수 오버로드(299-302)는 Promise<unknown>을 메서드별 훅 반환 타입으로 넘긴다. as를 쓰지 않았지만 실행 중 검사가 없어서 효과는 타입 단언과 같다. 계약(EditorTarget 주석, B40)이 JSON 경계를 그대로 믿기로 정했고, 18개 훅의 반환 타입이 모두 JSON으로 왕복 가능하다는 것(src/debug/types.ts:258-320)도 확인했다. 따라서 지금 결함은 없다. 다만 훅이 JSON으로 왕복되지 않는 값(Uint8Array 등)을 돌려주도록 바뀌면 컴파일러가 알려 주지 않는다."
+      ],
+      "changed_files": [
+        "src/mcp/bridge-server.ts",
+        "src/mcp/bridge-server.test.ts"
+      ]
+    },
+    "debug-bridge-client": {
+      "status": "pass",
+      "wave": "R5-W1",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "_workspace/01_architect_plan.json 계약 변경 필요(app-main-mcp-bridge 항목 명세). 이 항목의 mountIndicator는 명세대로 host 끝에 span을 붙이고 margin-left:auto를 준다(src/debug/bridge-client.ts:391, :402). 그런데 R5-W2 app-main-mcp-bridge 명세가 넘기는 host인 regions.statusbar(#pxe-statusbar, src/ui/shell.ts:107의 footer)는 display가 지정되지 않은 block 요소다(src/ui/shell.css:136-141). 그래서 flex인 .pxe-status 패널(shell.css:434-435) 다음 줄에 inline span이 놓이고 margin-left:auto는 효과가 없다. 실제 앱을 헤드리스 Chrome으로 측정한 결과(_workspace/qa-probes/browser/debug-bridge-client-indicator.result.txt)는 다음과 같다. barDisplay 'block'. connected가 되면 표시 요소가 x 0~82, y 883~899에 놓여 패널 아래 둘째 줄 왼쪽에 보인다(sameLineAsPanel false, atRightEnd false). 상태 표시줄 높이가 17px 늘고 캔버스 영역 높이가 17px 줄어든다. 연결이 붙거나 끊길 때마다 화면 배치가 바뀐다. 이 항목 코드의 결함은 아니고, 수용 기준에는 영향이 없다."
+      ],
+      "changed_files": [
+        "src/debug/bridge-client.ts",
+        "src/debug/bridge-client.test.ts"
+      ]
+    },
+    "mcp-tool-kit": {
+      "status": "pass",
+      "wave": "R5-W1",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/types.ts:547 계약 주석은 오류 문구를 \"레이어 N이 없다\", \"(x, y)가 문서 밖이다\"처럼 조사를 고정해 적었다. 구현(tool-kit.ts:18-23, 101, 107, 114)은 숫자 끝자리 발음에 맞춰 이/가를 고른다. 예를 들어 '레이어 5가 없다', '좌표 (32, 0)이 문서 밖이다'가 나온다. 지금 계획에 있는 후속 항목(tools-draw·tools-struct·tools-read)의 수용 기준은 \"0 '\", '0~31', 'points[1]', '32×32' 같은 부분 문자열만 검사하므로 동작에는 영향이 없다. 다만 후속 구현 담당이 계약 주석을 그대로 옮겨 '레이어 5이 없다' 같은 전체 문자열 단언을 쓰면 테스트가 실패한다."
+      ],
+      "changed_files": [
+        "src/mcp/tool-kit.ts",
+        "src/mcp/tool-kit.test.ts"
+      ]
+    },
+    "mcp-headless": {
+      "status": "pass",
+      "wave": "R5-W2",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "changed_files": [
+        "src/mcp/headless.ts",
+        "src/mcp/headless.test.ts"
+      ]
+    },
+    "mcp-router": {
+      "status": "pass",
+      "wave": "R5-W2",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/router.ts:204 명세는 'setMode 뒤 첫 acquire에는 switched 문구를 붙이지 않는다'인데, 구현은 lastKind를 setMode가 알린 종류로 바꾸는 방식이다. setMode('auto')가 실시간 대상을 알린 뒤 첫 acquire 전에 탭이 끊기면 switched가 붙는다(확인용 probe '가장자리 경우' 1번에서 a.switched에 '헤드리스' 확인). 결정 D51의 목적에는 이 동작이 더 맞지만 명세 문장과 다르다. 수용 기준은 이 경우를 검사하지 않는다",
+        "src/mcp/router.ts:67 tabAddress가 대상 객체 자신의 label(bridge-server.ts:306에서 entry.info.pageUrl) 대신 tabs()에서 다시 고른 가장 최근 호환 탭의 pageUrl을 쓴다. bridge-server의 target()(bridge-server.ts:414-421)은 socket.readyState===OPEN도 확인하므로, 가장 최근 탭이 닫히는 중이면 switched·reason에 실제 대상과 다른 탭 주소가 나올 수 있다",
+        "src/mcp/router.ts:134 포트 사용 중 reason이 bridge.error() 원문 끝의 '헤드리스 에디터로 계속한다.' 뒤에 다시 '지금은 서버 안의 헤드리스 에디터로 계속한다.'를 붙여 같은 안내가 두 번 나온다(실제 실행 출력: '… 실시간 연결(브라우저 탭)을 끄고 헤드리스 에디터로 계속한다. … 지금은 서버 안의 헤드리스 에디터로 계속한다.')",
+        "src/mcp/types.ts:423 계약 변경 필요(선택). TargetAcquired.switched는 대상 '종류'만 비교하므로 탭 A에서 탭 B로 실시간 대상이 바뀌어도 switched가 null이다(probe '가장자리 경우' 3번에서 확인). 사용자가 에디터 탭을 하나 더 열면 Claude가 알림 없이 다른 문서를 고치게 되어 D51의 목적과 어긋난다. 현재 계약·명세대로라 이 항목의 결함은 아니다"
+      ],
+      "changed_files": [
+        "src/mcp/router.ts",
+        "src/mcp/router.test.ts"
+      ]
+    },
+    "app-main-mcp-bridge": {
+      "status": "pass",
+      "wave": "R5-W2",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/main.ts:460 계획 spec (1)은 `mountIndicator(regions.statusbar)`, 계약 BRIDGE_UI 주석(src/debug/types.ts:451-455 부근)은 '상태 표시줄 영역(UI_REGION_IDS.statusbar) 끝에 붙는다'인데 구현은 패널 요소 `statusbar.el`(.pxe-status)에 붙인다. #pxe-statusbar는 flex가 아니고(shell.css:136-141) .pxe-status는 flex 줄이라(shell.css:434-443) 구현 쪽이 배치상 맞다는 것을 qa-amb-layout.mjs로 확인했다(높이 변화 0, 오른쪽 끝 한 줄). 다만 문서와 코드가 다르고, statusbar 패널이 앞으로 replaceChildren 등으로 자식을 다시 만들면 표시가 사라지는 의존이 생겼다",
+        "vite.config.ts:2 `import { devStatusApi } from './src/mcp/dev-status'`(명세가 지정한 형태) 때문에 Vite 8이 vite·vitest를 실행할 때마다 \"configLoader 'native'에서 확장자 없는 import를 지원하지 않는다\"는 경고 18줄을 stderr에 낸다. 지금 동작(dev·build·test)에는 영향이 없지만 Vite가 native 로더를 기본값으로 바꾸면 설정 파일을 불러오지 못한다. 소유 파일만으로는 없앨 수 없다(package.json·tsconfig는 owns 밖)",
+        "src/main.ts:470 명세에 없는 'pageshow'(persisted) 재시작 처리를 더했다. 코드상 stop()은 멱등이고(src/debug/bridge-client.ts:362-364) 같은 update 함수를 다시 쓰므로 표시가 중복되지 않지만, 헤드리스 Chrome에서는 뒤로 가기 캐시가 쓰이지 않아(qa-amb-bfcache.mjs 결과 fromCache false, 새로 불러온 뒤 다시 연결·표시 1개) 이 경로를 실제로 실행해 확인하지 못했다. 이 동작을 검사하는 테스트도 없다"
+      ],
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/mcp/dev-status.ts",
+        "/Users/robin/Downloads/pixel-editor/src/mcp/dev-status.test.ts",
+        "/Users/robin/Downloads/pixel-editor/src/main.ts",
+        "/Users/robin/Downloads/pixel-editor/vite.config.ts"
+      ]
+    },
+    "tools-doc": {
+      "status": "pass",
+      "wave": "R5-W3",
+      "rounds": 1,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/tools-doc.test.ts:667 대상이 바뀐 첫 호출에서 액션이 ok:false를 돌려주는 경로(tools-doc.ts:215 doc_new, :236 doc_rename, :301 undo/redo 첫 단계 실패, :343 notice)를 검사하는 테스트가 없다. 변이 실행에서 이 네 곳을 kit.fail로 바꿔도(m9, m11, m13, m17) 35개가 모두 통과한다. 지금 구현은 올바르게 fail을 쓴다. 다만 실시간 탭에서는 요약을 읽은 뒤 사람이 Ctrl+Z를 눌러 edit.undo가 '되돌릴 기록이 없습니다'로 실패하는 것처럼 실제로 일어날 수 있는 경로다",
+        "src/mcp/tools-doc.test.ts:672 notice_set {op:'show', text:'   '}(공백뿐인 text) 거부 경로(tools-doc.ts:325)를 검사하는 테스트가 없다. 변이 m15(그 줄을 kit.fail로 바꿈)도 잡지 못한다",
+        "src/mcp/tools-doc.test.ts:465 edit_redo {steps:5} 테스트가 redone 2만 확인하고 message가 없는지는 보지 않는다. 그래서 tools-doc.ts:290의 Math.min(steps, 깊이)를 없애도(변이 m25, 기록이 바닥난 뒤에도 run을 더 불러 '2단계 다시 실행 뒤 멈췄다' message가 붙음) 테스트가 통과한다. 명세의 'min(steps, 깊이)번 run'을 테스트가 지키게 하지 못한다",
+        "src/mcp/types.ts:531 계약 변경 필요. tools-doc은 소유 파일 안에서 failAfter로 고쳤지만, 같은 틈이 다른 묶음에 그대로 있다. 다른 묶음에는 kit.fail 호출이 tools-draw.ts 20곳, tools-struct.ts 22곳, tools-read.ts 9곳, tools-file.ts 12곳 있고 switched 처리는 모두 0곳이다(grep -c 결과). 계약 McpToolKit.fail(message)에는 acquired 인자가 없고, 13-2절 1은 acquire 뒤 입력 검사 실패에 'return kit.fail(문구)'를 쓰라고 한다. 그래서 대상이 바뀐 첫 호출이 이 경로로 실패하면 targetSwitched가 사라진다. tools-doc 판정에는 영향이 없다"
+      ],
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/mcp/tools-doc.ts",
+        "/Users/robin/Downloads/pixel-editor/src/mcp/tools-doc.test.ts"
+      ]
+    },
+    "tools-draw": {
+      "status": "pass",
+      "wave": "R5-W3",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/tools-draw.ts:57 tool_set 설명은 brushSize가 '펜·지우개·직선'에만 쓰인다고 적는다. 실제로는 src/tools/shapes.ts:154에서 사각형·타원 테두리에도 brushSize를 쓴다. QA 확인용 테스트에서 brushSize 3으로 rect (5,5)-(15,15)를 그으면 1화소 테두리의 40화소가 아니라 120화소가 칠해졌다. Claude가 펜용으로 brushSize를 키운 뒤 사각형을 그리면 설명에 없는 두꺼운 테두리가 나온다"
+      ],
+      "changed_files": [
+        "src/mcp/tools-draw.ts",
+        "src/mcp/tools-draw.test.ts"
+      ]
+    },
+    "tools-struct": {
+      "status": "pass",
+      "wave": "R5-W3",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/tools-struct.test.ts:409 수용 기준 \"{op: 'add', frame: 0}은 프레임 1에 새 프레임을 넣고 activeFrame 1\"을 검사하는 호출이 활성 프레임이 이미 0인 상태(405행에서 moved.activeFrame 0)에서 불린다. 그래서 frame 값을 무시하는 구현도 이 테스트를 통과한다. frame이 있으면 먼저 frame.select를 부르는 경로(tools-struct.ts:372-375)를 검사하는 테스트가 소유 테스트에 없다. QA 확인용 테스트(_workspace/qa-probes/tools-struct.probe.test.ts)로 동작은 올바름을 확인했다."
+      ],
+      "changed_files": [
+        "src/mcp/tools-struct.ts",
+        "src/mcp/tools-struct.test.ts"
+      ]
+    },
+    "tools-read": {
+      "status": "pass",
+      "wave": "R5-W3",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/tools-read.ts:76 처리 함수는 source 'composite'에 layer를 함께 주면 거부한다(read_pixel_map :95-97, pixel_read :151-153). cel_inspect도 scope 'document'에 layer·frame을 주면 거부한다(:199-203). 그런데 도구 설명(:76-78, :126-128, :183-185)에는 이 제한이 없다. 설명만 본 Claude는 'composite + layer'로 한 레이어의 합성을 읽으려다 오류를 받고 한 번 더 호출하게 된다. 오류 문구에 고칠 방법이 있어 동작에는 문제가 없다."
+      ],
+      "changed_files": [
+        "src/mcp/tools-read.ts",
+        "src/mcp/tools-read.test.ts"
+      ]
+    },
+    "tools-file": {
+      "status": "pass",
+      "wave": "R5-W3",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "src/mcp/tools-file.ts:73 크기 상한 오류 문구는 '시트라면 layout: 'grid'로 줄을 나눈다'고 안내한다. 그러나 검사는 width×height(면적)로 하므로 grid로 바꿔도 면적이 줄지 않고, 남는 칸 때문에 오히려 늘 수 있다. 확인용 테스트에서 512×512 2프레임 scale 16을 내보내면 horizontal(16384×8192)과 grid columns 1(8192×16384)이 같은 문구로 둘 다 실패했다. Claude가 이 안내대로 다시 불러도 같은 오류를 받는다."
+      ],
+      "changed_files": [
+        "src/mcp/tools-file.ts",
+        "src/mcp/tools-file.test.ts"
+      ]
+    },
+    "mcp-server": {
+      "status": "pass",
+      "wave": "R5-W4",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "changed_files": [
+        "src/mcp/create-server.ts",
+        "src/mcp/runtime.ts",
+        "src/mcp/server.ts",
+        "src/mcp/server.test.ts",
+        "src/mcp/live.test.ts"
+      ]
+    },
+    "readme-mcp": {
+      "status": "pass",
+      "wave": "R5-W4",
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "minor": [
+        "README.md:179 'Claude에게 요청하는 예' 목록의 마지막 항목(178행) 바로 다음 줄에 빈 줄 없이 문단 'Claude는 보통 `editor_status`로 시작해 …'가 온다. CommonMark에서는 이 줄이 게으른 이어짐으로 처리되어 세 번째 요청 예 항목에 붙어 렌더링된다. 그래서 도구 호출 순서 설명이 사용자가 Claude에게 보낼 요청 문장의 일부처럼 보인다(_workspace/qa-probes/readme-mcp.probe.test.ts의 '참고' 테스트가 179행을 찾았다)"
+      ],
+      "changed_files": [
+        "README.md"
+      ]
+    },
+    "fix-hook-v3": {
+      "status": "pass",
+      "wave": "R6-W1",
+      "rounds": 0,
+      "run_id": "wf_8002c7b9-459",
+      "at": "2026-10-28T20:57:24+09:00",
+      "changed_files": [
+        "src/debug/hook.ts",
+        "src/debug/hook.test.ts",
+        "src/debug/hook-mcp.test.ts"
+      ]
+    },
+    "fix-mcp-tool-kit": {
+      "status": "pass",
+      "wave": "R6-W1",
+      "rounds": 0,
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "minor": [
+        "_workspace/qa-probes/mcp/r6-check.mjs:131 검증 도구 문제이며 이 항목의 소유 파일이 아니다. notice 묶음의 c04NoStaleNotice는 C04가 isError false이고 notice가 null인지만 본다. 결과의 target이 'live'인지는 보지 않는다. 이번 실행에서는 브라우저 스크립트가 r6-autosave.mjs:55에서 멈춰 모든 호출이 헤드리스로 넘어갔는데도 notice 묶음이 통과했고 종료 코드도 0이었다. 그래서 웨이브 뒤 (브라우저) 확인에서 종료 코드만 보면 실시간 탭 경로를 확인하지 않은 채 통과로 셀 수 있다"
+      ],
+      "changed_files": [
+        "src/mcp/tool-kit.ts",
+        "src/mcp/tool-kit.test.ts"
+      ]
+    },
+    "fix-file-actions-quiet": {
+      "status": "pass",
+      "wave": "R6-W1",
+      "rounds": 0,
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "changed_files": [
+        "src/app/file-actions.ts",
+        "src/app/autosave.ts",
+        "src/app/file-actions.test.ts"
+      ]
+    },
+    "fix-bridge-server-tests": {
+      "status": "pass",
+      "wave": "R6-W1",
+      "rounds": 0,
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "minor": [
+        "src/mcp/bridge-server.test.ts:453 파일 내 회귀 검사 정규식 /hookVersion['\"]?\\s*:\\s*2\\b/는 객체 리터럴과 테스트 이름 표기만 잡는다. `expect(tabs[0]?.hookVersion).toBe(2)`나 `expect(body.hookVersion).toEqual(2)`처럼 속성 접근 뒤 숫자 2를 단언하는 형태는 놓친다. 지금 파일에는 그런 줄이 없으므로(직접 grep 0건) 수용 기준은 충족한다. 다음 버전 변경 때 이 형태로 되돌아가면 이 검사는 막지 못한다."
+      ],
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/mcp/bridge-server.test.ts"
+      ]
+    },
+    "fix-live-busy-transfer": {
+      "status": "pass",
+      "wave": "R6-W1",
+      "rounds": 0,
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "minor": [
+        "_workspace/qa-probes/browser/r6-transfer.mjs:31 계약 변경 필요(계획 수용 기준 문구). fix-live-busy-transfer의 브라우저 기준은 'r6-run.sh transfer refused는 R6-W1의 이 항목만으로 성립한다'고 적었지만 실제로는 성립하지 않는다. r6-check.mjs의 refused 묶음은 browserRan(browserOut.ok)·tabKeptAfterRefusal·noDialog·browserClean을 요구하는데, 이 값들은 브라우저 스크립트가 끝까지 실행되어야 나온다. 스크립트는 31행에서 'r6-T-done'을 40초 기다리고, 그 알림은 T09 editor_target {discard: true}가 성공해야만 탭에 도착한다. discard 전달은 R6-W2 fix-tools-doc 몫이다(지금 tools-doc.ts:168은 transfer만 넘긴다). 그래서 R6-W1에서는 원본 명령이 항상 exit 1이다. 이 항목 코드에는 결함이 없다: 거부 확인 직후 끝나는 스크립트로 같은 세션을 실행하면 refused 6개가 모두 통과한다",
+        "src/mcp/router.ts:80 탭 바뀜 판정에 쓰는 탭 번호와 실제 대상이 어긋날 수 있다. 라우터는 latestCompatible(bridge.tabs())(router.ts:38-44)로 번호를 기억하는데, 실제 대상 bridge.target()(bridge-server.ts:418)은 소켓이 OPEN인 탭만 고른다. 최근 탭의 소켓이 닫히는 중이라 아직 tabs()에 남아 있는 짧은 구간에는, 라우터가 닫히는 탭 번호를 기억한 채 앞 탭을 대상으로 쓴다. 그 결과 탭이 바뀌었다는 알림이 한 호출 늦게 나가고, 그 늦은 알림은 대상이 바뀌지 않은 호출에 붙는다. 계약(TargetAcquired.switched 주석)이 'bridge.tabs()의 최신 호환 탭'으로 정해 둔 대로 구현했으므로 이 항목의 위반은 아니다"
+      ],
+      "changed_files": [
+        "src/debug/bridge-client.ts",
+        "src/debug/bridge-client.test.ts",
+        "src/mcp/router.ts",
+        "src/mcp/router.test.ts",
+        "src/mcp/live.test.ts"
+      ]
+    },
+    "fix-app-main-automation": {
+      "status": "pass",
+      "wave": "R6-W2",
+      "rounds": 0,
+      "run_id": "wf_8002c7b9-459",
+      "at": "2026-10-28T20:57:24+09:00",
+      "minor": [
+        "src/main.ts:177 계약 변경 필요. hideBanner의 saveNow 조건(startedNow && dirty && 기록 없음)이 명세 (2)와 계약 주석의 'dirty면 saveNow'보다 좁다(src/app/types.ts:55 '조립 코드는 복원 배너가 닫힐 때(hideBanner) 문서가 dirty면 부른다'). 기존 테스트 app.test.ts:379(복원 직후 revision 7 유지)와 app.test.ts:454(복원 뒤 버리기에서 setCalls 0)가 명세 문구와 충돌하므로, 수용 기준 1을 지키려면 피할 수 없는 선택이었다. 그 결과 생기는 빈틈을 확인했다. [복원] 성공 뒤 훅으로 run({type:'autosave.discard'})을 직접 보내면 기록은 지워지는데 dirty인 복원 문서는 5초 진행과 flush 뒤에도 기록되지 않는다(_workspace/qa-probes/fix-app-main-automation.probe.test.ts 첫 테스트 통과). 이 상태에서 새로 고치면 복원한 작업을 잃는다. 다만 이 경로는 DevTools의 window.__pxe.run 직접 호출로만 생긴다. 배너 버튼은 복원 뒤 사라지고, MCP autosave_resolve는 bannerVisible false면 거부한다(src/mcp/tools-doc.ts:378)",
+        "src/main.ts:120 AppCore.automationDispatch 주석은 '실패는 상태 표시줄 오류 알림과 ok=false 결과로 알린다'라고 쓰여 있다. 그러나 대화상자가 필요한 다섯 액션(file.new·file.open·file.exportPng·file.exportSheet·palette.import)은 알림 없이 ok=false만 돌려준다(file-actions.ts:218, 테스트 app.test.ts:645 `after.notice`가 before와 같다). 주석과 실제 동작이 다르다"
+      ],
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/main.ts",
+        "/Users/robin/Downloads/pixel-editor/src/app/app.test.ts"
+      ]
+    },
+    "fix-tools-doc": {
+      "status": "pass",
+      "wave": "R6-W2",
+      "rounds": 0,
+      "run_id": "wf_8002c7b9-459",
+      "at": "2026-10-28T20:57:24+09:00",
+      "changed_files": [
+        "src/mcp/tools-doc.ts",
+        "src/mcp/tools-doc.test.ts"
+      ]
+    },
+    "fix-tools-draw": {
+      "status": "pass",
+      "wave": "R6-W2",
+      "rounds": 0,
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "changed_files": [
+        "src/mcp/tools-draw.ts",
+        "src/mcp/tools-draw.test.ts"
+      ]
+    },
+    "fix-tools-struct": {
+      "status": "pass",
+      "wave": "R6-W2",
+      "rounds": 0,
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "minor": [
+        "src/mcp/tools-struct.ts:95 positionError의 조사가 고정되어 있다. 값이 7, 16처럼 받침으로 끝나면 문구가 틀린다(실제 출력 예: 'toIndex(7)가 범위 밖이다', 바른 문구는 '7이'). 94줄의 '(${value})를'도 같다. 동작에는 영향이 없다"
+      ],
+      "changed_files": [
+        "src/mcp/tools-struct.ts",
+        "src/mcp/tools-struct.test.ts"
+      ]
+    },
+    "fix-tools-read": {
+      "status": "pass",
+      "wave": "R6-W2",
+      "rounds": 0,
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "changed_files": [
+        "src/mcp/tools-read.ts",
+        "src/mcp/tools-read.test.ts"
+      ]
+    },
+    "fix-tools-file": {
+      "status": "pass",
+      "wave": "R6-W2",
+      "rounds": 0,
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "changed_files": [
+        "/Users/robin/Downloads/pixel-editor/src/mcp/tools-file.ts",
+        "/Users/robin/Downloads/pixel-editor/src/mcp/tools-file.test.ts"
+      ]
+    },
+    "fix-readme-mcp-r6": {
+      "status": "pass",
+      "wave": "R6-W3",
+      "rounds": 0,
+      "run_id": "wf_8002c7b9-459",
+      "at": "2026-10-28T20:57:24+09:00",
+      "minor": [
+        "README.md:133 Claude의 쓰기 호출이 기다리는 사람의 조작을 '펜·도형으로 긋거나, 선택 영역을 지정·이동하거나, 화면을 끌어 옮기는 동안'으로만 적었다. 실제로는 지우개(src/tools/pen.ts:192가 펜과 같은 isBusy를 쓴다), 채우기(src/tools/bucket.ts:59-60 pressed), 스포이트(src/tools/eyedropper.ts:51-52 pressed)를 누르고 있는 동안에도 isBusy가 true다(src/ui/canvas-input.ts:409). 그래서 쓰기 호출이 기다린다. 동작에는 영향이 없다. 다만 지우개나 채우기를 누른 채 있을 때 생긴 지연이나 '그리는 중' 오류를 사용자가 이 목록으로는 설명할 수 없다"
+      ],
+      "changed_files": [
+        "README.md"
+      ]
     }
   },
   "gates": {
@@ -544,6 +921,64 @@
       "run_id": "wf_1ba832f6-484",
       "at": "2026-10-14T16:04:05+09:00",
       "issues": []
+    },
+    "R5-W1": {
+      "passed": true,
+      "skipped": false,
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "issues": []
+    },
+    "R5-W2": {
+      "passed": true,
+      "skipped": false,
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "issues": [
+        "minor vite.config.ts:2 npm run build와 npm test 로그(_workspace/tmp/verify/build.log, test.log)에 Vite 경고가 찍힌다. vite.config.ts:2의 import './src/mcp/dev-status'가 확장자 없이 쓰였고, 그 import를 따라 dev-status.ts·bridge-server.ts·types.ts·src/debug/types.ts의 확장자 없는 import도 경고 대상에 오른다. 지금은 configLoader 'native'가 기본값이 아니어서 동작에는 영향이 없다. 다만 Vite가 다음 주 버전에서 native를 기본값으로 바꾸면 설정 파일을 불러오지 못할 수 있다. 참고로 같은 검사에서 다른 항목은 모두 통과했다. 타입 오류 0건, 테스트 41개 파일 1155건 통과, 빌드 통과. dist의 JS에는 '__pxe_mcp'·'pxe-mcp-status'·'Claude 연결됨' 문자열과 node: 모듈이 없다. 헤드리스 대상은 Vite 없이 Node에서 불러와진다(stderr 'W 32', 종료 코드 0). main.ts의 정적 import에는 debug/·mcp/ 경로가 없다."
+      ]
+    },
+    "R5-W3": {
+      "passed": true,
+      "skipped": false,
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "issues": []
+    },
+    "R5-W4": {
+      "passed": true,
+      "skipped": false,
+      "rounds": 0,
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "issues": []
+    },
+    "R6-W1": {
+      "passed": true,
+      "skipped": false,
+      "rounds": 0,
+      "run_id": "wf_8002c7b9-459",
+      "at": "2026-10-28T20:57:24+09:00",
+      "issues": []
+    },
+    "R6-W2": {
+      "passed": true,
+      "skipped": false,
+      "rounds": 0,
+      "run_id": "wf_8002c7b9-459",
+      "at": "2026-10-28T20:57:24+09:00",
+      "issues": []
+    },
+    "R6-W3": {
+      "passed": true,
+      "skipped": false,
+      "rounds": 0,
+      "run_id": "wf_8002c7b9-459",
+      "at": "2026-10-28T20:57:24+09:00",
+      "issues": []
     }
   },
   "runs": [
@@ -582,8 +1017,35 @@
       "fail": 0,
       "blocked": 0,
       "skipped": 0
+    },
+    {
+      "run_id": "wf_2ae07e6f-670",
+      "at": "2026-10-28T18:36:25+09:00",
+      "stoppedAt": null,
+      "pass": 15,
+      "fail": 0,
+      "blocked": 0,
+      "skipped": 0
+    },
+    {
+      "run_id": "wf_e7da3c12-872",
+      "at": "2026-10-28T20:24:33+09:00",
+      "stoppedAt": null,
+      "pass": 8,
+      "fail": 0,
+      "blocked": 1,
+      "skipped": 3
+    },
+    {
+      "run_id": "wf_8002c7b9-459",
+      "at": "2026-10-28T20:57:24+09:00",
+      "stoppedAt": null,
+      "pass": 4,
+      "fail": 0,
+      "blocked": 0,
+      "skipped": 0
     }
   ],
-  "plan_revision": 4,
-  "updated_at": "2026-10-14T16:04:05+09:00"
+  "plan_revision": 6,
+  "updated_at": "2026-10-28T20:57:24+09:00"
 }

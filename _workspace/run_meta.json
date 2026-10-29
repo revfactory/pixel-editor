@@ -49,6 +49,44 @@
       "subagent_tokens": 381083,
       "duration_ms": 2564861,
       "summary": "통과 1(fix-canvas-pointer-mapping), 게이트 R4-W1 통과"
+    },
+    {
+      "run": 5,
+      "runId": "wf_2ae07e6f-670",
+      "args": "_workspace/02_workflow_args_r5.json",
+      "status": "done",
+      "scriptPath": "/Users/robin/.ccm/profiles/robin_max/projects/-Users-robin-Downloads-pixel-editor/8527d03c-96d5-4662-af51-21749e7e1749/workflows/scripts/pixel-editor-build-wf_2ae07e6f-670.js",
+      "note": "개정 5: MCP 서버 추가(R5-W1~W4, 15개 항목)",
+      "result": "_workspace/02_workflow_result_r5.json"
+    },
+    {
+      "run": 6,
+      "runId": "wf_e7da3c12-872",
+      "taskId": "w1360vpnh",
+      "args": "_workspace/02_workflow_args_r6.json",
+      "scriptPath": "/Users/robin/.ccm/profiles/robin_max/projects/-Users-robin-Downloads-pixel-editor/8527d03c-96d5-4662-af51-21749e7e1749/workflows/scripts/pixel-editor-build-wf_e7da3c12-872.js",
+      "transcriptDir": "/Users/robin/.ccm/profiles/robin_max/projects/-Users-robin-Downloads-pixel-editor/8527d03c-96d5-4662-af51-21749e7e1749/subagents/workflows/wf_e7da3c12-872",
+      "status": "done",
+      "kind": "개정 6 (N7·N8 수정)",
+      "result": "_workspace/02_workflow_result_r6.json",
+      "agents": 21,
+      "subagent_tokens": 2978771,
+      "duration_ms": 1912008,
+      "summary": "통과 8, 계약 대기 1(fix-hook-v3: 검사 자료 기대값 9화소 오류, 메인이 r6-midstroke.mjs에서 픽셀 퍼펙트를 꺼 해결), 건너뜀 3"
+    },
+    {
+      "run": 7,
+      "runId": "wf_8002c7b9-459",
+      "taskId": "wrzetmdrw",
+      "args": "_workspace/02_workflow_args_r7.json",
+      "scriptPath": "/Users/robin/.ccm/profiles/robin_max/projects/-Users-robin-Downloads-pixel-editor/8527d03c-96d5-4662-af51-21749e7e1749/workflows/scripts/pixel-editor-build-wf_8002c7b9-459.js",
+      "status": "done",
+      "kind": "개정 6 남은 4항목",
+      "result": "_workspace/02_workflow_result_r7.json",
+      "agents": 11,
+      "subagent_tokens": 1460939,
+      "duration_ms": 1945262,
+      "summary": "통과 4, 게이트 3개 통과"
     }
   ]
 }

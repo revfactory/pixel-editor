@@ -10,6 +10,7 @@ import { documentApi } from '../core/document';
 import { storeApi } from '../core/store';
 import { DEFAULT_TOOL_OPTIONS, FILE_ACTION_TYPES, TOOL_IDS } from '../core/types';
 import type { Action, ActionResult, EditorState, FileAction, PixelBuffer, PixelDocument, RGBA, StoreChange } from '../core/types';
+import { DEBUG_AUTOSAVE_NONE } from '../debug/types';
 import { projectApi } from '../io/project';
 import { createAppCore, fitViewPatch, formatSavedAt, needsFit, overlayFor, restoreBannerText, RESTORE_BANNER_NOTE } from '../main';
 import type { AppCore, RestoreBanner } from '../main';
@@ -18,7 +19,7 @@ import { toolRegistryApi } from '../tools/registry';
 import type { PointerInput } from '../tools/types';
 import type { DialogApi, Dispatch } from '../ui/types';
 import { dispatcherApi } from './dispatcher';
-import { AUTOSAVE_KEY } from './types';
+import { AUTOSAVE_KEY, FILE_ACTION_NEEDS_DIALOG_MESSAGE } from './types';
 import type { AutosaveRecord, BrowserFiles, FileActionHandler, StorageLike } from './types';
 
 // ─────────────────────────────────────────────────────────────
@@ -521,6 +522,355 @@ describe('createAppCore 자동 저장·복원 배너', () => {
 });
 
 // ─────────────────────────────────────────────────────────────
+// (개정 6) 자동화 디스패처, 배너 상태, 배너 중 작업 기록
+// ─────────────────────────────────────────────────────────────
+
+/** 모든 함수 호출(isOpen 포함)을 기록하는 가짜 대화상자. 자동화 경로에서는 이 목록이 비어 있어야 한다 */
+function recordingDialogs(calls: string[]): DialogApi {
+  return {
+    isOpen: () => {
+      calls.push('dialogs.isOpen');
+      return false;
+    },
+    confirm: async (message) => {
+      calls.push(`dialogs.confirm:${message}`);
+      return true;
+    },
+    message: async (text, level) => {
+      calls.push(`dialogs.message:${String(level)}:${text}`);
+    },
+    newDocument: async () => {
+      calls.push('dialogs.newDocument');
+      return null;
+    },
+    exportPng: async () => {
+      calls.push('dialogs.exportPng');
+      return null;
+    },
+    exportSheet: async () => {
+      calls.push('dialogs.exportSheet');
+      return null;
+    },
+  };
+}
+
+/** 파일 선택 창·내려받기 호출을 기록하는 가짜 */
+function recordingBrowserFiles(calls: string[]): BrowserFiles {
+  return {
+    download: (file) => {
+      calls.push(`files.download:${file.filename}`);
+    },
+    pickText: async (accept) => {
+      calls.push(`files.pickText:${accept}`);
+      return null;
+    },
+  };
+}
+
+interface AutomationHarness {
+  readonly core: AppCore;
+  readonly storage: MemoryStorage;
+  readonly banner: FakeBanner;
+  /** 대화상자·파일 선택 창·내려받기 호출 기록 */
+  readonly calls: string[];
+}
+
+function makeAutomationHarness(storage: MemoryStorage, doc: PixelDocument = documentApi.create({ width: 4, height: 4, name: 'fresh' })): AutomationHarness {
+  const banner = new FakeBanner();
+  const calls: string[] = [];
+  const core = createAppCore({ doc, storage, dialogs: recordingDialogs(calls), files: recordingBrowserFiles(calls), banner });
+  return { core, storage, banner, calls };
+}
+
+function pointerAt(x: number, y: number): PointerInput {
+  return { x, y, button: 0, shift: false, ctrl: false, alt: false };
+}
+
+const NO_RECORD_MESSAGE = '복원할 자동 저장 기록이 없습니다.';
+const PREVIOUS_SAVED_AT = '2026-10-14T03:00:00.000Z';
+
+/** 깨진 자동 저장 기록(JSON은 맞지만 프로젝트 문자열을 해석할 수 없다) */
+function brokenRecord(): string {
+  const r: AutosaveRecord = { savedAt: '2026-10-14T04:00:00.000Z', revision: 4, project: '{"format":"other"}' };
+  return JSON.stringify(r);
+}
+
+describe('(개정 6) 자동화 디스패처와 화면 디스패처의 대화상자 차이', () => {
+  it("기록 없는 저장소: core.automationDispatch({type: 'autosave.restore'})가 가짜 dialogs의 어떤 함수도 부르지 않고 {ok: false, message: '복원할 자동 저장 기록이 없습니다.'}다. 같은 상태에서 core.dispatch는 dialogs.message를 부른다", async () => {
+    const storage = new MemoryStorage();
+    const { core, banner, calls } = makeAutomationHarness(storage);
+    core.startAutosave();
+    expect(banner.shown).toEqual([]);
+
+    const auto = await core.automationDispatch({ type: 'autosave.restore' });
+
+    expect(auto).toEqual({ ok: false, message: '복원할 자동 저장 기록이 없습니다.' });
+    expect(calls).toEqual([]);
+    // 대화상자 대신 상태 표시줄 오류 알림으로 알린다
+    const notice = core.store.getState().notice;
+    expect(notice?.level).toBe('error');
+    expect(notice?.text).toBe(NO_RECORD_MESSAGE);
+    // 기록 없음 → 배너 숨김은 화면 경로와 같다
+    expect(banner.hides).toBe(1);
+
+    const human = await core.dispatch({ type: 'autosave.restore' });
+
+    expect(human).toEqual({ ok: false, message: '복원할 자동 저장 기록이 없습니다.' });
+    expect(calls).toEqual([`dialogs.message:error:${NO_RECORD_MESSAGE}`]);
+    expect(banner.hides).toBe(2);
+  });
+
+  it('automationDispatch: 대화상자·파일 선택 창이 필요한 다섯 파일 액션은 창을 열지 않고 문서·알림을 바꾸지 않은 채 FILE_ACTION_NEEDS_DIALOG_MESSAGE로 끝난다. 같은 액션을 dispatch로 보내면 창을 연다', async () => {
+    const storage = new MemoryStorage();
+    const { core, calls } = makeAutomationHarness(storage);
+    core.startAutosave();
+    // 저장하지 않은 변경이 있어야 화면 경로의 새 문서·열기가 확인 대화상자를 연다
+    penDot(core, 0, 0);
+    const before = core.store.getState();
+    const needsDialog: readonly FileAction[] = [
+      { type: 'file.new' },
+      { type: 'file.open' },
+      { type: 'file.exportPng' },
+      { type: 'file.exportSheet' },
+      { type: 'palette.import' },
+    ];
+
+    for (const action of needsDialog) {
+      expect(await core.automationDispatch(action), action.type).toEqual({ ok: false, message: FILE_ACTION_NEEDS_DIALOG_MESSAGE });
+    }
+    expect(calls).toEqual([]);
+    const after = core.store.getState();
+    expect(after.doc).toBe(before.doc);
+    expect(after.revision).toBe(before.revision);
+    expect(after.notice).toBe(before.notice);
+
+    for (const action of needsDialog) await core.dispatch(action);
+    expect(calls).toEqual([
+      'dialogs.confirm:저장하지 않은 변경이 있습니다. 새 문서를 만들까요?',
+      'dialogs.newDocument',
+      'dialogs.confirm:저장하지 않은 변경이 있습니다. 다른 프로젝트를 열까요?',
+      'files.pickText:.json,.pxe.json',
+      'dialogs.exportPng',
+      'dialogs.exportSheet',
+      'files.pickText:.hex,.gpl',
+    ]);
+  });
+
+  it('automationDispatch는 화면 디스패처와 같은 저장소를 쓰고 CoreAction 결과를 Promise로 감싸지 않는다', () => {
+    const { core } = makeAutomationHarness(new MemoryStorage());
+    expect(core.automationDispatch).not.toBe(core.dispatch);
+
+    const r = core.automationDispatch({ type: 'tool.select', tool: 'fill' });
+
+    expect(r).toEqual({ ok: true });
+    expect(core.store.getState().tool).toBe('fill');
+  });
+});
+
+describe('(개정 6) 복원 배너 상태(autosaveStatus)와 배너 중 작업 기록', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("기록이 있는 저장소에서 startAutosave() 뒤 autosaveStatus()가 {bannerVisible: true, savedAt: 기록의 savedAt}이고, automationDispatch({type: 'autosave.discard'}) 뒤 {bannerVisible: false, savedAt: null}이며 banner.hide가 불렸다", async () => {
+    const storage = new MemoryStorage();
+    storage.map.set(AUTOSAVE_KEY, previousSessionRecord());
+    const { core, banner, calls } = makeAutomationHarness(storage);
+    expect(core.autosaveStatus()).toEqual({ bannerVisible: false, savedAt: null });
+
+    core.startAutosave();
+
+    expect(core.autosaveStatus()).toEqual({ bannerVisible: true, savedAt: '2026-10-14T03:00:00.000Z' });
+    expect(banner.hides).toBe(0);
+
+    const result = await core.automationDispatch({ type: 'autosave.discard' });
+
+    expect(result).toEqual({ ok: true });
+    expect(core.autosaveStatus()).toEqual({ bannerVisible: false, savedAt: null });
+    expect(banner.hides).toBe(1);
+    expect(banner.visible).toBe(false);
+    expect(storage.getItem(AUTOSAVE_KEY)).toBeNull();
+    expect(core.isAutosaveRunning()).toBe(true);
+    expect(calls).toEqual([]);
+  });
+
+  it('기록이 없는 저장소에서는 startAutosave() 뒤에도 autosaveStatus()가 {bannerVisible: false, savedAt: null}이고, 돌려준 값은 부를 때마다 새 사본이다', () => {
+    const { core } = makeAutomationHarness(new MemoryStorage());
+    core.startAutosave();
+
+    const a = core.autosaveStatus();
+    const b = core.autosaveStatus();
+
+    expect(a).toEqual({ bannerVisible: false, savedAt: null });
+    expect(a).not.toBe(b);
+    expect(a).not.toBe(DEBUG_AUTOSAVE_NONE);
+    expect(DEBUG_AUTOSAVE_NONE).toEqual({ bannerVisible: false, savedAt: null });
+  });
+
+  it("automationDispatch({type: 'autosave.restore'})로 기록을 복원하면 대화상자 없이 문서가 바뀌고 autosaveStatus()가 {bannerVisible: false, savedAt: null}이 된다. 저장소의 기록은 복원한 문서이므로 다시 쓰지 않는다", async () => {
+    const storage = new MemoryStorage();
+    storage.map.set(AUTOSAVE_KEY, previousSessionRecord());
+    const { core, banner, calls } = makeAutomationHarness(storage);
+    core.startAutosave();
+    // 배너 중 획은 복원으로 사라지므로 기록할 필요가 없다
+    penDot(core, 0, 0);
+
+    const result = await core.automationDispatch({ type: 'autosave.restore' });
+
+    expect(result).toEqual({ ok: true });
+    expect(calls).toEqual([]);
+    expect(core.autosaveStatus()).toEqual({ bannerVisible: false, savedAt: null });
+    expect(banner.visible).toBe(false);
+    const s = core.store.getState();
+    expect(s.dirty).toBe(true);
+    expect(toRows(firstCel(s.doc))).toEqual([
+      '....',
+      '.C..',
+      '....',
+      '....',
+    ]);
+    expect(storage.setCalls).toBe(0);
+    expect(storedRecord(storage)?.revision).toBe(7);
+  });
+
+  it('깨진 기록: automationDispatch 복원은 대화상자 없이 오류 알림과 ok=false로 끝나고 배너·기록·autosaveStatus가 그대로다', async () => {
+    const storage = new MemoryStorage();
+    const broken = brokenRecord();
+    storage.map.set(AUTOSAVE_KEY, broken);
+    const { core, banner, calls } = makeAutomationHarness(storage);
+    core.startAutosave();
+
+    const result = await core.automationDispatch({ type: 'autosave.restore' });
+
+    expect(result.ok).toBe(false);
+    expect(result.message?.startsWith('자동 저장 기록을 열 수 없습니다')).toBe(true);
+    expect(calls).toEqual([]);
+    const notice = core.store.getState().notice;
+    expect(notice?.level).toBe('error');
+    expect(notice?.text).toBe(result.message);
+    expect(banner.visible).toBe(true);
+    expect(banner.hides).toBe(0);
+    expect(core.autosaveStatus()).toEqual({ bannerVisible: true, savedAt: '2026-10-14T04:00:00.000Z' });
+    expect(storage.getItem(AUTOSAVE_KEY)).toBe(broken);
+    expect(core.isAutosaveRunning()).toBe(false);
+  });
+
+  it("배너가 떠 있는 동안 펜 획 2번(revision 2) → dispatch({type: 'autosave.discard'}) 직후 타이머를 돌리지 않아도 AUTOSAVE_KEY 기록의 revision이 지금 revision이다. 배너 중 아무것도 바꾸지 않고 discard하면 기록이 없다", async () => {
+    const storage = new MemoryStorage();
+    storage.map.set(AUTOSAVE_KEY, previousSessionRecord());
+    const { core, banner } = makeAutomationHarness(storage);
+    core.startAutosave();
+    penDot(core, 0, 0);
+    penDot(core, 1, 0);
+    expect(core.store.getState().revision).toBe(2);
+    expect(storage.setCalls).toBe(0);
+
+    const result = await banner.click({ type: 'autosave.discard' });
+
+    expect(result).toEqual({ ok: true });
+    // 타이머를 돌리지 않았다
+    expect(storedRecord(storage)?.revision).toBe(2);
+    expect(storedRecord(storage)?.revision).toBe(core.store.getState().revision);
+    expect(toRows(firstCel(storedDoc(storage)))).toEqual([
+      'KK..',
+      '....',
+      '....',
+      '....',
+    ]);
+    expect(storage.setCalls).toBe(1);
+    // 바로 쓴 뒤 같은 변경을 또 쓰지 않는다(페이지를 떠날 때의 flush 포함)
+    vi.advanceTimersByTime(5000);
+    core.flushAutosave();
+    expect(storage.setCalls).toBe(1);
+
+    const quiet = new MemoryStorage();
+    quiet.map.set(AUTOSAVE_KEY, previousSessionRecord());
+    const idle = makeAutomationHarness(quiet);
+    idle.core.startAutosave();
+
+    expect(await idle.core.dispatch({ type: 'autosave.discard' })).toEqual({ ok: true });
+
+    expect(quiet.getItem(AUTOSAVE_KEY)).toBeNull();
+    vi.advanceTimersByTime(5000);
+    idle.core.flushAutosave();
+    expect(quiet.getItem(AUTOSAVE_KEY)).toBeNull();
+    expect(quiet.setCalls).toBe(0);
+  });
+
+  it('깨진 기록의 배너가 떠 있는 동안 자동화가 그린 작업도 automationDispatch 버리기 직후 기록된다(r6-autosave C 단계와 같은 흐름)', async () => {
+    const storage = new MemoryStorage();
+    storage.map.set(AUTOSAVE_KEY, brokenRecord());
+    const { core, calls } = makeAutomationHarness(storage);
+    core.startAutosave();
+    expect((await core.automationDispatch({ type: 'autosave.restore' })).ok).toBe(false);
+    // 디버그 훅 stroke·drawPixelMap과 같은 경로(조립 코드의 toolContext)
+    penDot(core, 3, 3);
+    expect(core.autosaveStatus().bannerVisible).toBe(true);
+
+    expect(await core.automationDispatch({ type: 'autosave.discard' })).toEqual({ ok: true });
+
+    expect(core.autosaveStatus()).toEqual({ bannerVisible: false, savedAt: null });
+    expect(storedRecord(storage)?.revision).toBe(core.store.getState().revision);
+    expect(toRows(firstCel(storedDoc(storage)))).toEqual([
+      '....',
+      '....',
+      '....',
+      '...K',
+    ]);
+    expect(calls).toEqual([]);
+  });
+
+  it('배너를 닫을 때 사람이 획을 긋는 중이면 바로 쓰지 않고, 손을 뗀 뒤 커밋된 화소로 기록한다', async () => {
+    const storage = new MemoryStorage();
+    storage.map.set(AUTOSAVE_KEY, previousSessionRecord());
+    const { core } = makeAutomationHarness(storage);
+    core.startAutosave();
+    penDot(core, 0, 0);
+    // 누른 채 끄는 중(트랜잭션 진행 중)
+    core.tools.pen.down(core.toolContext, pointerAt(1, 1));
+    core.tools.pen.move(core.toolContext, pointerAt(2, 1));
+    expect(core.store.history.activeTransaction()).not.toBeNull();
+
+    expect(await core.automationDispatch({ type: 'autosave.discard' })).toEqual({ ok: true });
+
+    // 커밋하지 않은 화소가 기록에 들어가지 않게 미룬다
+    expect(storage.getItem(AUTOSAVE_KEY)).toBeNull();
+    vi.advanceTimersByTime(3000);
+    expect(storage.getItem(AUTOSAVE_KEY)).toBeNull();
+
+    core.tools.pen.up(core.toolContext, pointerAt(2, 1));
+    expect(core.store.getState().revision).toBe(2);
+    vi.advanceTimersByTime(999);
+    expect(storage.getItem(AUTOSAVE_KEY)).toBeNull();
+    vi.advanceTimersByTime(1);
+
+    expect(storedRecord(storage)?.revision).toBe(2);
+    expect(toRows(firstCel(storedDoc(storage)))).toEqual([
+      'K...',
+      '.KK.',
+      '....',
+      '....',
+    ]);
+    expect(storage.setCalls).toBe(1);
+  });
+
+  it('배너 상태는 화면 디스패처([복원]·[버리기] 버튼)로 닫아도 함께 바뀐다', async () => {
+    const storage = new MemoryStorage();
+    storage.map.set(AUTOSAVE_KEY, previousSessionRecord());
+    const { core, banner } = makeAutomationHarness(storage);
+    core.startAutosave();
+    expect(core.autosaveStatus().savedAt).toBe(PREVIOUS_SAVED_AT);
+
+    await banner.click({ type: 'autosave.restore' });
+
+    expect(core.autosaveStatus()).toEqual({ bannerVisible: false, savedAt: null });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────
 // 조립 도우미
 // ─────────────────────────────────────────────────────────────
 
@@ -618,6 +968,52 @@ describe('index.html과 배포 빌드', () => {
       }
       // 빈 번들이 아니라 조립 코드가 실제로 들어갔는지 확인한다(배너 문구는 main.ts에만 있다)
       expect(sources.some((code) => code.includes('복원하거나 버리기 전에는 자동 저장하지 않습니다'))).toBe(true);
+    } finally {
+      rmSync(outDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it('src/main.ts에서 debugApi.install 인자에 automationDispatch와 autosave가, bridgeClientApi.start 인자에 isBusy가 있다(파일 검색)', () => {
+    const src = readFileSync(path.join(PROJECT_ROOT, 'src', 'main.ts'), 'utf8');
+
+    const install = /debugApi\.install\(\s*\{([^}]*)\}/.exec(src);
+    expect(install).not.toBeNull();
+    const installArgs = install?.[1] ?? '';
+    expect(installArgs).toMatch(/\bdispatch:\s*core\.automationDispatch\b/);
+    expect(installArgs).toMatch(/\bautosave:\s*\(\)\s*=>\s*core\.autosaveStatus\(\)/);
+    // 화면 디스패처를 단축 속성(`dispatch,`)으로 넘기지 않는다
+    expect(installArgs).not.toMatch(/(^|[\s,{])dispatch\s*,/);
+
+    const start = /bridgeClientApi\.start\(\s*\{([^}]*)\}/.exec(src);
+    expect(start).not.toBeNull();
+    const startArgs = start?.[1] ?? '';
+    expect(startArgs).toMatch(/\bisBusy:\s*\(\)\s*=>\s*canvasInput\.isBusy\(\)/);
+    // 대화상자 열림은 브리지 대기 조건에 넣지 않는다(D60)
+    expect(startArgs).not.toContain('dialogs.isOpen');
+
+    // 단축키의 isBusy 조건은 그대로 대화상자 열림도 본다
+    expect(src).toMatch(/keymapApi\.attach\([^;]*canvasInput\.isBusy\(\)\s*\|\|\s*dialogs\.isOpen\(\)/);
+  });
+
+  it("npm run build가 통과하고 dist의 JS에 '__pxe_mcp'·'pxe-mcp-status' 문자열이 없다", () => {
+    // 위 테스트와 같은 배포 빌드를 다른 폴더에 낸다(main.ts가 debug/types의 DEBUG_AUTOSAVE_NONE을 가져와도 브리지 문자열이 딸려 오지 않는지)
+    const outDir = path.join(PROJECT_ROOT, '_workspace', 'tmp', 'app-main-automation-build-test');
+    const run = spawnSync('npx', ['--no-install', 'vite', 'build', '--outDir', outDir, '--emptyOutDir'], {
+      cwd: PROJECT_ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, NODE_ENV: 'production' },
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    try {
+      expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0);
+      const assets = path.join(outDir, 'assets');
+      const jsFiles = readdirSync(assets).filter((f) => f.endsWith('.js'));
+      expect(jsFiles.length).toBeGreaterThan(0);
+      for (const f of jsFiles) {
+        const code = readFileSync(path.join(assets, f), 'utf8');
+        expect(code.includes('__pxe_mcp'), f).toBe(false);
+        expect(code.includes('pxe-mcp-status'), f).toBe(false);
+      }
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

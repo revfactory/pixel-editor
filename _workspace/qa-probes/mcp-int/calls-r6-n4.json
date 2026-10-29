@@ -1,0 +1,8 @@
+[
+  { "label": "N01 새 문서", "tool": "doc_new", "args": { "width": 8, "height": 8, "name": "hero/run:1", "discard": true } },
+  { "label": "N02 gpl 저장", "tool": "palette_save", "args": { "path": "_workspace/tmp/qa-int-r6/n4/hero.gpl", "overwrite": true } },
+  { "label": "N03 palette set 중복", "tool": "palette_edit", "args": { "op": "set", "colors": ["#080808", "#080808", "#ff0000"] } },
+  { "label": "N04 update 다른 칸 색", "tool": "palette_edit", "args": { "op": "update", "index": 1, "color": "#080808" } },
+  { "label": "N05 doc_new palette 중복", "tool": "doc_new", "args": { "width": 8, "height": 8, "palette": ["#080808", "#080808", "#ff0000"], "discard": true } },
+  { "label": "N06 상태", "tool": "editor_status", "args": {} }
+]

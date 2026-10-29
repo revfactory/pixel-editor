@@ -18,7 +18,7 @@ description: "픽셀 에디터 코드를 검증하는 절차다. 작업 항목 �
 
 워크플로가 항목마다 호출한다.
 
-1. 항목 정의(`spec`, `acceptance`, `owns`, `tests`), 계약 파일, 구현 담당의 반환값을 읽는다.
+1. 항목 정의(`spec`, `acceptance`, `owns`, `tests`), 계약 파일, 구현 담당의 반환값을 읽는다. `owns`에 MCP 관련 파일(`src/mcp/`, 브리지 클라이언트, `.mcp.json`)이 있으면 `pixel-mcp` 스킬도 읽고, 그 스킬의 규칙(stdout 금지, 경로 제한, 입력 스키마 최상위 object, 커버리지 표)을 판정 기준에 더한다.
 2. 자체 검사를 직접 실행한다.
    ```bash
    node .claude/skills/editor-build/scripts/check-module.mjs <owns의 파일들>
@@ -76,6 +76,8 @@ description: "픽셀 에디터 코드를 검증하는 절차다. 작업 항목 �
 | 문서 → 내보내기 | 합성 함수 | PNG·시트·JSON·GIF 인코더 | 숨긴 레이어 제외, 어니언 스킨 미포함, 배율 적용, JSON 좌표와 PNG 배치가 같은가 |
 | 저장 → 불러오기 | 프로젝트 직렬화 | 역직렬화 | 왕복 후 화소·레이어·프레임·태그·팔레트가 같은가 |
 | 색 문자열 ↔ RGBA | 색 변환 함수 | 팔레트 UI, 파일 입출력 | `#rrggbbaa` 순서, 대소문자, 알파 기본값이 모든 곳에서 같은가 |
+| MCP 도구 → 대상 | `src/mcp/`의 도구 처리 함수 | 헤드리스 대상·실시간 대상(브리지) | MCP가 있을 때만. 두 대상이 같은 `PxeDebugApi` 함수를 같은 인자로 부르는가. 좌표·색·레이어 번호 규칙이 도구 설명, 처리 함수, 훅에서 같은가. 커버리지 표의 `tool`이 실제 등록 이름과 같은가(`node .claude/skills/pixel-mcp-review/scripts/mcp-coverage.mjs`) |
+| Node 코드 ↔ 브라우저 코드 | `src/mcp/` | 브라우저 번들 | MCP가 있을 때만. `src/mcp/`가 `ui`·`render`·`main.ts`를 import하지 않는가, 브라우저 코드가 `src/mcp/`를 값으로 import하지 않는가(`grep -rln "mcp/" src --include=*.ts | grep -v '^src/mcp/'`로 후보를 찾고 `import type`인지 확인), `npm run build` 결과에 `ws`·`node:` 모듈이 들어가지 않는가 |
 
 경계마다 결과를 `통과`, `실패`, `미확인` 중 하나로 적는다. `미확인`은 이유를 쓴다. 미확인을 통과로 세지 않는다.
 

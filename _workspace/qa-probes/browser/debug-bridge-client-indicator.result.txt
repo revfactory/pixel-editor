@@ -1,0 +1,105 @@
+{
+  "ok": true,
+  "url": "http://localhost:5187/",
+  "device_pixel_ratio": 1,
+  "result": {
+    "before": {
+      "bar": {
+        "top": 874.8125,
+        "left": 0,
+        "right": 1440,
+        "bottom": 900,
+        "height": 25.1875,
+        "width": 1440
+      },
+      "panel": {
+        "top": 875.8125,
+        "left": 0,
+        "right": 1440,
+        "bottom": 900,
+        "height": 24.1875,
+        "width": 1440
+      },
+      "canvas": {
+        "top": 39,
+        "left": 120,
+        "right": 1160,
+        "bottom": 778.21875,
+        "height": 739.21875,
+        "width": 1040
+      },
+      "barDisplay": "block"
+    },
+    "idle": {
+      "hidden": true,
+      "display": "none",
+      "state": "idle",
+      "bar": {
+        "top": 874.8125,
+        "left": 0,
+        "right": 1440,
+        "bottom": 900,
+        "height": 25.1875,
+        "width": 1440
+      }
+    },
+    "after": {
+      "bar": {
+        "top": 857.8125,
+        "left": 0,
+        "right": 1440,
+        "bottom": 900,
+        "height": 42.1875,
+        "width": 1440
+      },
+      "panel": {
+        "top": 858.8125,
+        "left": 0,
+        "right": 1440,
+        "bottom": 883,
+        "height": 24.1875,
+        "width": 1440
+      },
+      "canvas": {
+        "top": 39,
+        "left": 120,
+        "right": 1160,
+        "bottom": 761.21875,
+        "height": 722.21875,
+        "width": 1040
+      },
+      "el": {
+        "top": 883,
+        "left": 0,
+        "right": 82.140625,
+        "bottom": 899,
+        "height": 16,
+        "width": 82.140625
+      },
+      "elDisplay": "inline",
+      "elMarginLeft": "auto",
+      "parentIsBar": true,
+      "text": "Claude 연결됨",
+      "title": "MCP 브리지 127.0.0.1:5199 · 최근 작업: draw_pixel_map",
+      "color": "rgb(8, 248, 248)"
+    },
+    "waiting": {
+      "hidden": true,
+      "display": "none",
+      "bar": {
+        "top": 874.8125,
+        "left": 0,
+        "right": 1440,
+        "bottom": 900,
+        "height": 25.1875,
+        "width": 1440
+      }
+    },
+    "sameLineAsPanel": false,
+    "barGrewBy": 17,
+    "canvasShrankBy": 17,
+    "atRightEnd": false
+  },
+  "console_errors": [],
+  "page_errors": []
+}

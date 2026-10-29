@@ -1,0 +1,11 @@
+[
+  { "label": "L1 실시간 연결 대기", "until": { "tool": "editor_status", "args": {}, "match": "\"current\":\\s*\"live\"", "timeoutMs": 20000, "intervalMs": 500 } },
+  { "label": "L2 MCP에서 격자 그리기", "tool": "draw_pixel_map", "args": { "rows": ["KKK", "K.K", "KKK"], "legend": { "K": "#c808f8", ".": null }, "x": 10, "y": 10 } },
+  { "label": "브라우저 편집 대기", "sleep": 10000 },
+  { "label": "L3 브라우저가 칠한 (0,0) 읽기", "tool": "pixel_read", "args": { "points": [{ "x": 0, "y": 0 }] } },
+  { "label": "실시간 미리보기", "tool": "view_image", "args": {} },
+  { "label": "탭 닫힘 대기", "sleep": 20000 },
+  { "label": "L5 auto 상태 확인", "tool": "editor_status", "args": {} },
+  { "label": "L5 live 고정은 실패", "tool": "editor_target", "args": { "mode": "live" }, "expectError": true },
+  { "label": "L5 헤드리스로 계속", "tool": "draw_pixel_map", "args": { "rows": ["K"], "legend": { "K": "#080808" } } }
+]

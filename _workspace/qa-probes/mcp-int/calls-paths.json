@@ -1,0 +1,14 @@
+[
+  { "label": "P00 헤드리스", "tool": "editor_target", "args": { "mode": "headless" } },
+  { "label": "P01 그림", "tool": "draw_pixel_map", "args": { "rows": ["KK"], "legend": { "K": "#080808" } } },
+  { "label": "P02 절대 경로 밖", "tool": "export_png", "args": { "path": "/Users/robin/Downloads/qa-abs.png" }, "expectError": true },
+  { "label": "P03 .. 경로", "tool": "export_png", "args": { "path": "_workspace/../../qa-dotdot.png" }, "expectError": true },
+  { "label": "P04 심볼릭 링크 쓰기", "tool": "export_png", "args": { "path": "_workspace/tmp/qa-mcp/paths/ro-link/qa-link.png" }, "expectError": true },
+  { "label": "P05 심볼릭 링크 읽기", "tool": "palette_load", "args": { "path": "_workspace/tmp/qa-mcp/paths/etc-link/hosts", "format": "hex" }, "expectError": true },
+  { "label": "P06 절대 경로 읽기", "tool": "project_open", "args": { "path": "/etc/hosts", "discard": true }, "expectError": true },
+  { "label": "P07 덮어쓰기 없이", "tool": "export_png", "args": { "path": "_workspace/tmp/qa-mcp/paths/exist.png" }, "expectError": true },
+  { "label": "P08 시트 JSON만 있음", "tool": "export_sheet", "args": { "path": "_workspace/tmp/qa-mcp/paths/s2.png" }, "expectError": true },
+  { "label": "P09 루트 안 절대 경로", "tool": "export_png", "args": { "path": "/Users/robin/Downloads/pixel-editor/_workspace/tmp/qa-mcp/paths/abs-in.png", "overwrite": true } },
+  { "label": "P10 확장자 틀림", "tool": "project_save", "args": { "path": "_workspace/tmp/qa-mcp/paths/p.json" }, "expectError": true },
+  { "label": "P11 새 폴더 만들기", "tool": "project_save", "args": { "path": "_workspace/tmp/qa-mcp/paths/new/dir/p.pxe.json", "overwrite": true } }
+]

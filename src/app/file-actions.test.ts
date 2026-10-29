@@ -8,6 +8,7 @@ import type {
   ActionResult,
   CoreAction,
   EditorStore,
+  FileAction,
   NewDocumentOptions,
   NoticeLevel,
   PixelBuffer,
@@ -17,11 +18,13 @@ import type {
 import { pngApi } from '../io/png';
 import { projectApi } from '../io/project';
 import type { ExportedFile, PngExportOptions, SpriteSheetOptions } from '../io/types';
+import { createPenTool } from '../tools/pen';
+import type { PointerInput, ToolContext } from '../tools/types';
 import type { DialogApi } from '../ui/types';
 import { autosaveApi } from './autosave';
 import { browserFilesApi } from './browser-files';
 import { fileActionsApi } from './file-actions';
-import { AUTOSAVE_KEY } from './types';
+import { AUTOSAVE_KEY, FILE_ACTION_NEEDS_DIALOG_MESSAGE } from './types';
 import type { AutosaveHandle, AutosaveRecord, BrowserFiles, FileActionHandler, PickedFile, StorageLike } from './types';
 
 // ─────────────────────────────────────────────────────────────
@@ -1084,6 +1087,550 @@ describe('autosaveApi', () => {
     tx2.cancel();
     vi.advanceTimersByTime(5000);
     expect(storage.setCalls).toBe(2);
+  });
+
+  // ───────────── (개정 6) saveNow ─────────────
+
+  describe('saveNow', () => {
+    /** 실제 펜 도구로 누르고 있는 획을 만든다. 기본 주 색은 #080808(K)이다 */
+    function penContext(store: EditorStore): ToolContext {
+      return {
+        getState: () => store.getState(),
+        get history() {
+          return store.history;
+        },
+        dispatch: (a) => actionsApi.apply(store, a),
+        invalidate: () => store.notifyLivePixels(),
+      };
+    }
+
+    function at(x: number, y: number): PointerInput {
+      return { x, y, button: 0, shift: false, ctrl: false, alt: false };
+    }
+
+    it('saveNow: start 뒤 문서를 바꾸지 않고 saveNow()를 부르면 타이머를 돌리지 않아도 AUTOSAVE_KEY에 지금 revision의 기록이 있다', () => {
+      const storage = fakeStorage();
+      // 배너가 떠 있는 동안 한 작업처럼 start 전에 바뀐 1×1 문서
+      const store = storeApi.create(documentApi.create({ width: 1, height: 1 }));
+      paint(store, [[0, 0, MAGENTA]]);
+      expect(store.getState().revision).toBe(1);
+      const handle = autosaveApi.start(store, storage, () => {});
+      // start는 바로 쓰지 않는다
+      expect(storage.setCalls).toBe(0);
+
+      handle.saveNow();
+
+      expect(storage.setCalls).toBe(1);
+      const record = autosaveApi.read(storage);
+      expect(record?.revision).toBe(1);
+      expect(record?.savedAt).toBe('2026-10-14T00:00:00.000Z');
+      expect(recordRows(storage)).toEqual(['M']);
+      // 대기 타이머를 만들지 않는다
+      vi.advanceTimersByTime(5000);
+      expect(storage.setCalls).toBe(1);
+      handle.stop();
+    });
+
+    it('saveNow: revision이 0인 빈 문서도 바로 쓴다(revision 비교 없이)', () => {
+      const storage = fakeStorage();
+      const { store, handle } = startWith(storage);
+      store.markDirty();
+
+      handle.saveNow();
+
+      expect(storage.setCalls).toBe(1);
+      expect(autosaveApi.read(storage)?.revision).toBe(0);
+      expect(recordRows(storage)).toEqual([
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+      ]);
+      handle.stop();
+    });
+
+    it('saveNow: 대기 타이머가 있을 때 saveNow()를 부르면 바로 쓰고 타이머를 끝까지 돌려도 setItem이 모두 1번이다', () => {
+      const storage = fakeStorage();
+      const { store, handle } = startWith(storage);
+
+      paint(store, [[0, 0, BLACK]]); // 1000ms 대기 타이머
+      vi.advanceTimersByTime(300);
+      expect(storage.setCalls).toBe(0);
+
+      handle.saveNow();
+
+      expect(storage.setCalls).toBe(1);
+      expect(autosaveApi.read(storage)?.revision).toBe(1);
+      expect(recordRows(storage)[0]).toBe('K.......');
+      vi.advanceTimersByTime(5000);
+      expect(storage.setCalls).toBe(1);
+      // 대기 중인 저장이 남지 않았으므로 flush도 쓰지 않는다
+      handle.flush();
+      expect(storage.setCalls).toBe(1);
+      handle.stop();
+    });
+
+    it('saveNow: 펜 트랜잭션이 열린 동안 saveNow()는 쓰지 않고, 커밋한 뒤 delayMs가 지나면 커밋한 화소가 든 기록을 쓴다', () => {
+      const storage = fakeStorage();
+      const store = storeApi.create(documentApi.create({ width: 8, height: 8 }));
+      const handle = autosaveApi.start(store, storage, () => {}, 250);
+      const ctx = penContext(store);
+      const pen = createPenTool();
+
+      pen.down(ctx, at(2, 2));
+      pen.move(ctx, at(4, 2));
+      expect(store.history.activeTransaction()).not.toBeNull();
+      handle.saveNow();
+      expect(storage.setCalls).toBe(0);
+      // 누르고 있는 동안은 delayMs마다 다시 시도해도 쓰지 않는다
+      vi.advanceTimersByTime(250);
+      expect(storage.setCalls).toBe(0);
+      vi.advanceTimersByTime(1000);
+      expect(storage.setCalls).toBe(0);
+
+      pen.up(ctx, at(4, 2)); // t=1250 커밋, revision 1
+      expect(store.history.activeTransaction()).toBeNull();
+      vi.advanceTimersByTime(249);
+      expect(storage.setCalls).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(storage.setCalls).toBe(1);
+      expect(autosaveApi.read(storage)?.revision).toBe(1);
+      expect(recordRows(storage)).toEqual([
+        '........',
+        '........',
+        '..KKK...',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+      ]);
+      vi.advanceTimersByTime(5000);
+      expect(storage.setCalls).toBe(1);
+      handle.stop();
+    });
+
+    it('saveNow: 획 도중 미룬 저장은 그 획을 취소하면 delayMs 뒤 그 시점의 커밋된 문서를 쓴다', () => {
+      const storage = fakeStorage();
+      const { store, handle } = startWith(storage);
+
+      paint(store, [[0, 0, BLACK]]); // revision 1, 대기 타이머
+      const tx = holdStroke(store, [[5, 5, MAGENTA]]);
+      handle.saveNow(); // 대기 타이머를 지우고 1000ms 뒤 다시 시도
+      expect(storage.setCalls).toBe(0);
+      vi.advanceTimersByTime(1000); // 아직 누르고 있다
+      expect(storage.setCalls).toBe(0);
+
+      tx.cancel();
+      store.notifyLivePixels();
+      vi.advanceTimersByTime(999);
+      expect(storage.setCalls).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(storage.setCalls).toBe(1);
+      expect(autosaveApi.read(storage)?.revision).toBe(1);
+      expect(recordRows(storage)).toEqual([
+        'K.......',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+        '........',
+      ]);
+      vi.advanceTimersByTime(5000);
+      expect(storage.setCalls).toBe(1);
+      handle.stop();
+    });
+
+    it('saveNow: stop() 뒤 saveNow()는 쓰지 않는다', () => {
+      const storage = fakeStorage();
+      const { store, handle } = startWith(storage);
+      paint(store, [[0, 0, BLACK]]);
+      handle.stop();
+
+      handle.saveNow();
+
+      expect(storage.setCalls).toBe(0);
+      vi.advanceTimersByTime(5000);
+      expect(storage.setCalls).toBe(0);
+
+      // 획 도중 saveNow로 미룬 저장도 stop하면 쓰지 않는다
+      const other = startWith(storage);
+      const tx = holdStroke(other.store, [[1, 1, CYAN]]);
+      other.handle.saveNow();
+      other.handle.stop();
+      tx.cancel();
+      vi.advanceTimersByTime(5000);
+      expect(storage.setCalls).toBe(0);
+      expect(storage.getItem(AUTOSAVE_KEY)).toBeNull();
+    });
+
+    it('saveNow: setItem이 던지면 onWarn이 한 번만 불린다', () => {
+      let attempts = 0;
+      const full: StorageLike = {
+        getItem: () => null,
+        setItem: () => {
+          attempts++;
+          throw new Error('QuotaExceededError');
+        },
+        removeItem: () => {},
+      };
+      const { store, handle, warns } = startWith(full);
+
+      expect(() => handle.saveNow()).not.toThrow();
+      paint(store, [[0, 0, BLACK]]);
+      expect(() => handle.saveNow()).not.toThrow();
+      paint(store, [[1, 0, BLACK]]);
+      expect(() => vi.advanceTimersByTime(1000)).not.toThrow();
+
+      expect(attempts).toBe(3);
+      expect(warns).toHaveLength(1);
+      expect(warns[0].level).toBe('warn');
+      expect(warns[0].text).toContain('자동 저장에 실패했습니다');
+      handle.stop();
+    });
+  });
+});
+
+// ─────────────────────────────────────────────────────────────
+// (개정 6) interactive false: 디버그 훅·MCP 같은 자동화 경로
+// ─────────────────────────────────────────────────────────────
+
+/** 응답할 사람이 없는 대화상자. 모든 함수가 호출을 기록하고, 응답을 기다리는 함수는 끝나지 않는 Promise를 돌려준다 */
+function hangingDialogs(): { api: DialogApi; calls: string[] } {
+  const calls: string[] = [];
+  function never<T>(): Promise<T> {
+    return new Promise<T>(() => {});
+  }
+  const api: DialogApi = {
+    isOpen: () => {
+      calls.push('isOpen');
+      return false;
+    },
+    confirm: (message) => {
+      calls.push(`confirm ${message}`);
+      return never<boolean>();
+    },
+    message: (text, level) => {
+      calls.push(`message ${level ?? ''} ${text}`);
+      return never<void>();
+    },
+    newDocument: () => {
+      calls.push('newDocument');
+      return never<NewDocumentOptions | null>();
+    },
+    exportPng: () => {
+      calls.push('exportPng');
+      return never<PngExportOptions | null>();
+    },
+    exportSheet: () => {
+      calls.push('exportSheet');
+      return never<SpriteSheetOptions | null>();
+    },
+  };
+  return { api, calls };
+}
+
+interface QuietHarness {
+  readonly store: EditorStore;
+  readonly run: FileActionHandler;
+  readonly dialogCalls: string[];
+  readonly files: FakeFiles;
+  readonly storage: FakeStorage;
+  readonly picks: (PickedFile | null)[];
+  readonly bannerHides: () => number;
+  readonly dispatch: (a: CoreAction) => ActionResult;
+}
+
+function setupQuiet(
+  doc: PixelDocument = documentApi.create({ width: 32, height: 32 }),
+  wrapDispatch: (inner: (a: CoreAction) => ActionResult) => (a: CoreAction) => ActionResult = (inner) => inner,
+): QuietHarness {
+  const store = storeApi.create(doc);
+  const dispatch = (a: CoreAction): ActionResult => actionsApi.apply(store, a);
+  const d = hangingDialogs();
+  const picks: (PickedFile | null)[] = [];
+  const files = fakeFiles(picks);
+  const storage = fakeStorage();
+  let hides = 0;
+  const run = fileActionsApi.create({
+    store,
+    dispatchCore: wrapDispatch(dispatch),
+    dialogs: d.api,
+    files: files.api,
+    storage,
+    hideBanner: () => {
+      hides++;
+    },
+    interactive: false,
+  });
+  return { store, run, dialogCalls: d.calls, files, storage, picks, bannerHides: () => hides, dispatch };
+}
+
+const PENDING: 'pending' = 'pending';
+
+/** 결과가 ms 안에 오지 않으면 'pending'. 대화상자를 기다리느라 끝나지 않는 호출을 시간 초과 대신 실패로 드러낸다 */
+async function settleWithin<T>(promise: Promise<T>, ms = 200): Promise<T | 'pending'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'pending'>((resolve) => {
+    timer = setTimeout(() => resolve(PENDING), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function storeAutosave(storage: StorageLike, project: string): string {
+  const raw = JSON.stringify({ savedAt: '2026-10-28T00:00:00.000Z', revision: 3, project });
+  storage.setItem(AUTOSAVE_KEY, raw);
+  return raw;
+}
+
+const NO_RECORD_MESSAGE = '복원할 자동 저장 기록이 없습니다.';
+
+describe('interactive false(자동화 경로)', () => {
+  it("interactive false, 기록 없는 저장소: autosave.restore가 끝나지 않는 가짜 dialogs.message와 관계없이 바로 끝나 {ok: false, message: '복원할 자동 저장 기록이 없습니다.'}이고, dialogs의 어떤 함수도 불리지 않았으며, hideBanner가 한 번 불렸고, state.notice가 level 'error'·같은 문구다", async () => {
+    const h = setupQuiet();
+    const before = h.store.getState().doc;
+
+    const result = await settleWithin(h.run({ type: 'autosave.restore' }));
+
+    expect(result).toEqual({ ok: false, message: NO_RECORD_MESSAGE });
+    expect(h.dialogCalls).toEqual([]);
+    expect(h.bannerHides()).toBe(1);
+    const notice = h.store.getState().notice;
+    expect([notice?.level, notice?.text]).toEqual(['error', NO_RECORD_MESSAGE]);
+    // 문서와 저장 상태는 그대로다
+    expect(h.store.getState().doc).toBe(before);
+    expect(h.store.getState().dirty).toBe(false);
+    expect(h.files.accepts).toEqual([]);
+  });
+
+  it('interactive false, 깨진 기록(project \'{"broken":true}\'): autosave.restore가 ok false이고 message에 \'자동 저장 기록을 열 수 없습니다\'가 있으며, dialogs가 불리지 않았고 hideBanner가 불리지 않았으며 문서·저장된 기록이 그대로다. 이어서 autosave.discard는 기록을 지우고 hideBanner를 부른다', async () => {
+    const h = setupQuiet(documentApi.create({ width: 4, height: 3 }));
+    paint(h.store, [[1, 1, CYAN]]);
+    const before = h.store.getState();
+    const raw = storeAutosave(h.storage, '{"broken":true}');
+
+    const broken = await settleWithin(h.run({ type: 'autosave.restore' }));
+
+    expect(broken).not.toBe(PENDING);
+    if (broken === PENDING) return;
+    expect(broken.ok).toBe(false);
+    expect(broken.message).toContain('자동 저장 기록을 열 수 없습니다');
+    expect(h.dialogCalls).toEqual([]);
+    expect(h.bannerHides()).toBe(0);
+    // 오류는 상태 표시줄 알림으로 같은 문구를 남긴다
+    const notice = h.store.getState().notice;
+    expect([notice?.level, notice?.text]).toEqual(['error', broken.message]);
+    // 문서·기록 그대로
+    expect(h.store.getState().doc).toBe(before.doc);
+    expect(h.store.getState().revision).toBe(before.revision);
+    expect(h.store.getState().dirty).toBe(true);
+    expect(toRows(activeCel(h.store))).toEqual(['....', '.C..', '....']);
+    expect(h.storage.getItem(AUTOSAVE_KEY)).toBe(raw);
+
+    const discarded = await settleWithin(h.run({ type: 'autosave.discard' }));
+
+    expect(discarded).toEqual({ ok: true });
+    expect(h.storage.getItem(AUTOSAVE_KEY)).toBeNull();
+    expect(h.bannerHides()).toBe(1);
+    expect(h.dialogCalls).toEqual([]);
+    expect(h.store.getState().doc).toBe(before.doc);
+    expect(toRows(activeCel(h.store))).toEqual(['....', '.C..', '....']);
+  });
+
+  it('interactive false: 정상 기록 복원은 interactive true와 같이 문서를 바꾸고 dirty로 표시한 뒤 hideBanner를 한 번 부른다', async () => {
+    const h = setupQuiet();
+    const runner = runnerProjectText();
+    storeAutosave(h.storage, runner.text);
+
+    const result = await settleWithin(h.run({ type: 'autosave.restore' }));
+
+    expect(result).toEqual({ ok: true });
+    expect(h.dialogCalls).toEqual([]);
+    const doc = h.store.getState().doc;
+    expect([doc.name, doc.width, doc.height]).toEqual(['runner', 8, 8]);
+    expect(toRows(activeCel(h.store))).toEqual([
+      'M.......',
+      '........',
+      '........',
+      '........',
+      '........',
+      '........',
+      '........',
+      '.......C',
+    ]);
+    expect(h.store.getState().dirty).toBe(true);
+    expect(h.bannerHides()).toBe(1);
+    expect(autosaveApi.read(h.storage)?.project).toBe(runner.text);
+  });
+
+  it('interactive false: 문서 교체가 실패하면 대화상자 없이 같은 문구로 오류 알림을 남기고 ok false이며 배너를 남긴다', async () => {
+    const h = setupQuiet(documentApi.create({ width: 32, height: 32 }), (inner) => (a) =>
+      a.type === 'document.replace' ? { ok: false, message: '문서 교체 실패(테스트)' } : inner(a),
+    );
+    const before = h.store.getState().doc;
+    storeAutosave(h.storage, runnerProjectText().text);
+
+    const result = await settleWithin(h.run({ type: 'autosave.restore' }));
+
+    expect(result).toEqual({ ok: false, message: '문서 교체 실패(테스트)' });
+    expect(h.dialogCalls).toEqual([]);
+    const notice = h.store.getState().notice;
+    expect([notice?.level, notice?.text]).toEqual(['error', '문서 교체 실패(테스트)']);
+    expect(h.bannerHides()).toBe(0);
+    expect(h.store.getState().doc).toBe(before);
+    expect(h.store.getState().dirty).toBe(false);
+  });
+
+  it('interactive false: file.new·file.open·file.exportPng·file.exportSheet·palette.import가 각각 {ok: false, message: FILE_ACTION_NEEDS_DIALOG_MESSAGE}이고 dialogs·files.pickText·files.download가 불리지 않았으며 revision이 그대로다', async () => {
+    const h = setupQuiet(documentApi.create({ width: 4, height: 3 }));
+    paint(h.store, [[0, 0, BLACK]]);
+    h.dispatch({ type: 'frame.add' });
+    // 불렸다면 바로 고를 수 있는 파일을 넣어 둔다. 남아 있어야 pickText가 불리지 않은 것이다
+    h.picks.push({ name: 'runner.pxe.json', text: runnerProjectText().text });
+    h.picks.push({ name: 'lane.hex', text: '08f8f8\n' });
+    const before = h.store.getState();
+    const paletteBefore = paletteHex(before.doc);
+    const actions: FileAction[] = [
+      { type: 'file.new' },
+      { type: 'file.open' },
+      { type: 'file.exportPng' },
+      { type: 'file.exportSheet' },
+      { type: 'palette.import' },
+    ];
+
+    const results: (ActionResult | 'pending')[] = [];
+    for (const action of actions) results.push(await settleWithin(h.run(action)));
+
+    const refused = { ok: false, message: FILE_ACTION_NEEDS_DIALOG_MESSAGE };
+    expect(results).toEqual([refused, refused, refused, refused, refused]);
+    expect(h.dialogCalls).toEqual([]);
+    expect(h.files.accepts).toEqual([]);
+    expect(h.files.downloads).toEqual([]);
+    expect(h.picks).toHaveLength(2);
+    const after = h.store.getState();
+    expect(after.revision).toBe(before.revision);
+    expect(after.doc).toBe(before.doc);
+    expect(after.doc.frames).toHaveLength(2);
+    expect(after.dirty).toBe(true);
+    // 알림도 띄우지 않는다
+    expect(after.notice).toBe(before.notice);
+    expect(paletteHex(after.doc)).toEqual(paletteBefore);
+    expect(after.activeFrame).toBe(before.activeFrame);
+    // frame.add가 새 프레임을 활성으로 두므로 그린 첫 프레임 셀을 직접 읽는다
+    expect(toRows(documentApi.celAt(after.doc, 0, 0))).toEqual(['K...', '....', '....']);
+  });
+
+  it('interactive false: file.save와 palette.export는 interactive true와 같은 파일 이름·내용으로 download한다', async () => {
+    const quiet = setupQuiet(documentApi.create({ width: 4, height: 3, name: 'lane' }));
+    const loud = setup(documentApi.create({ width: 4, height: 3, name: 'lane' }));
+    for (const h of [quiet, loud]) {
+      paint(h.store, [
+        [0, 0, BLACK],
+        [3, 2, HALF_CYAN],
+      ]);
+      h.dispatch({ type: 'palette.set', colors: [CYAN, MAGENTA] });
+    }
+    const actions: FileAction[] = [
+      { type: 'file.save' },
+      { type: 'palette.export', format: 'hex' },
+      { type: 'palette.export', format: 'gpl' },
+    ];
+
+    const quietResults: (ActionResult | 'pending')[] = [];
+    for (const action of actions) quietResults.push(await settleWithin(quiet.run(action)));
+    for (const action of actions) await loud.run(action);
+
+    expect(quietResults).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(quiet.dialogCalls).toEqual([]);
+    const describeFiles = (list: readonly ExportedFile[]) => list.map((f) => [f.filename, f.mime, decodeText(f.bytes)]);
+    expect(describeFiles(quiet.files.downloads)).toEqual(describeFiles(loud.files.downloads));
+    expect(quiet.files.downloads.map((f) => [f.filename, f.mime])).toEqual([
+      ['lane.pxe.json', 'application/json'],
+      ['lane.hex', 'text/plain'],
+      ['lane.gpl', 'text/plain'],
+    ]);
+    expect(decodeText(quiet.files.downloads[1].bytes)).toBe('08f8f8\nc808f8\n');
+    expect(decodeText(quiet.files.downloads[2].bytes)).toBe(
+      'GIMP Palette\nName: lane\nColumns: 8\n#\n8 248 248\t#08f8f8\n200 8 248\t#c808f8\n',
+    );
+    const parsed = projectApi.parse(decodeText(quiet.files.downloads[0].bytes));
+    expect(parsed.ok && toRows(documentApi.celAt(parsed.doc, 0, 0))).toEqual(['K...', '....', '...H']);
+    // 저장 상태 표시도 interactive true와 같다
+    expect(quiet.store.getState().dirty).toBe(false);
+    expect(quiet.store.getState().notice?.level).toBe('info');
+  });
+
+  it('interactive false: 내려받기가 예외를 던지면 대화상자 없이 오류 알림과 ok false를 돌려주고 dirty는 그대로다', async () => {
+    const store = storeApi.create(documentApi.create({ width: 2, height: 2 }));
+    paint(store, [[0, 0, BLACK]]);
+    const d = hangingDialogs();
+    const run = fileActionsApi.create({
+      store,
+      dispatchCore: (a) => actionsApi.apply(store, a),
+      dialogs: d.api,
+      files: {
+        download: () => {
+          throw new Error('디스크가 가득 찼습니다');
+        },
+        pickText: async () => null,
+      },
+      storage: fakeStorage(),
+      hideBanner: () => {},
+      interactive: false,
+    });
+
+    const result = await settleWithin(run({ type: 'file.save' }));
+
+    expect(result).toEqual({ ok: false, message: '디스크가 가득 찼습니다' });
+    expect(d.calls).toEqual([]);
+    expect(store.getState().notice?.level).toBe('error');
+    expect(store.getState().dirty).toBe(true);
+  });
+
+  it("interactive를 생략하거나 true로 주면 지금 동작과 같다: 기록 없는 복원은 dialogs.message('복원할 자동 저장 기록이 없습니다.', 'error')를 부르고, 대화상자가 필요한 액션도 대화상자를 연다", async () => {
+    const omitted = setup();
+
+    const missing = await omitted.run({ type: 'autosave.restore' });
+
+    expect(missing).toEqual({ ok: false, message: NO_RECORD_MESSAGE });
+    expect(omitted.dialogs.messages).toEqual([{ text: NO_RECORD_MESSAGE, level: 'error' }]);
+    expect(omitted.bannerHides()).toBe(1);
+
+    const store = storeApi.create(documentApi.create({ width: 32, height: 32 }));
+    const d = fakeDialogs({ confirm: true, newDocument: { width: 16, height: 16 } });
+    const files = fakeFiles([{ name: 'lane.hex', text: '08f8f8\nc808f8\n' }]);
+    let hides = 0;
+    const run = fileActionsApi.create({
+      store,
+      dispatchCore: (a) => actionsApi.apply(store, a),
+      dialogs: d.api,
+      files: files.api,
+      storage: fakeStorage(),
+      hideBanner: () => {
+        hides++;
+      },
+      interactive: true,
+    });
+
+    expect(await run({ type: 'autosave.restore' })).toEqual({ ok: false, message: NO_RECORD_MESSAGE });
+    expect(d.log.messages).toEqual([{ text: NO_RECORD_MESSAGE, level: 'error' }]);
+    expect(hides).toBe(1);
+    expect((await run({ type: 'file.new' })).ok).toBe(true);
+    expect(d.log.newDocument).toEqual([{ width: 32, height: 32 }]);
+    expect(store.getState().doc.width).toBe(16);
+    expect((await run({ type: 'palette.import' })).ok).toBe(true);
+    expect(files.accepts).toEqual(['.hex,.gpl']);
+    expect(paletteHex(store.getState().doc)).toEqual(['#08f8f8', '#c808f8']);
   });
 });
 

@@ -1,0 +1,83 @@
+[
+  {
+    "label": "실시간 연결 대기",
+    "until": {
+      "tool": "editor_status",
+      "args": {},
+      "match": "\"current\":\\s*\"live\"",
+      "timeoutMs": 30000,
+      "intervalMs": 300
+    }
+  },
+  {
+    "label": "A 단계 대기",
+    "until": {
+      "tool": "editor_status",
+      "args": {},
+      "match": "qa-phaseA",
+      "timeoutMs": 30000,
+      "intervalMs": 300
+    }
+  },
+  {
+    "label": "A01 기록 없음 복원",
+    "tool": "autosave_resolve",
+    "args": {
+      "op": "restore"
+    },
+    "expectError": true
+  },
+  {
+    "label": "A02 A 끝",
+    "tool": "notice_set",
+    "args": {
+      "op": "show",
+      "text": "qa-A-done"
+    }
+  },
+  {
+    "label": "A 뒤 대기(탭이 끝 표시를 읽도록)",
+    "sleep": 1500
+  },
+  {
+    "label": "B 단계 대기",
+    "until": {
+      "tool": "editor_status",
+      "args": {},
+      "match": "qa-phaseB",
+      "timeoutMs": 40000,
+      "intervalMs": 300
+    }
+  },
+  {
+    "label": "B01 기록 복원",
+    "tool": "autosave_resolve",
+    "args": {
+      "op": "restore"
+    }
+  },
+  {
+    "label": "B02 복원 화소",
+    "tool": "pixel_read",
+    "args": {
+      "points": [
+        {
+          "x": 3,
+          "y": 3
+        }
+      ]
+    }
+  },
+  {
+    "label": "B03 B 끝",
+    "tool": "notice_set",
+    "args": {
+      "op": "show",
+      "text": "qa-B-done"
+    }
+  },
+  {
+    "label": "B 뒤 대기(탭이 끝 표시를 읽도록)",
+    "sleep": 3000
+  }
+]

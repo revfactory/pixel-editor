@@ -1,0 +1,4 @@
+[
+  { "label": "Q01 심볼릭 링크 읽기(열기)", "tool": "project_open", "args": { "path": "_workspace/tmp/qa-mcp/paths/etc-link/hosts", "discard": true }, "expectError": true },
+  { "label": "Q02 심볼릭 링크 팔레트", "tool": "palette_load", "args": { "path": "_workspace/tmp/qa-mcp/paths/ro-link/x.hex" }, "expectError": true }
+]

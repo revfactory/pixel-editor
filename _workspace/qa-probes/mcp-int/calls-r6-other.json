@@ -1,0 +1,18 @@
+[
+  { "label": "실시간 연결 대기", "until": { "tool": "editor_status", "args": {}, "match": "\"current\":\\s*\"live\"", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "O01 새 문서", "tool": "doc_new", "args": { "width": 16, "height": 16, "name": "qa6-other", "discard": true } },
+  { "label": "펜 누름 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa6-hold1", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "O02 누르는 동안 상태 읽기", "tool": "editor_status", "args": {} },
+  { "label": "O03 누르는 동안 draw_stroke", "tool": "draw_stroke", "args": { "tool": "pen", "points": [{ "x": 12, "y": 12 }, { "x": 14, "y": 12 }] } },
+  { "label": "사각형 끌기 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa6-hold2", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "O04 끄는 동안 layer_edit add", "tool": "layer_edit", "args": { "op": "add" } },
+  { "label": "화면 끌기 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa6-hold3", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "O05 화면 끄는 동안 project_save", "tool": "project_save", "args": { "path": "_workspace/tmp/qa-int-r6/qa6-other.pxe.json", "overwrite": true } },
+  { "label": "이동 끌기 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa6-hold4", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "O06 이동 중 draw_pixel_map", "tool": "draw_pixel_map", "args": { "rows": ["K"], "legend": { "K": "#c808f8" }, "x": 14, "y": 14 } },
+  { "label": "사람 끝 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa6-human-done", "timeoutMs": 30000, "intervalMs": 200 } },
+  { "label": "O07 상태", "tool": "editor_status", "args": {} },
+  { "label": "O08 레이어 0 읽기", "tool": "read_pixel_map", "args": { "layer": 0 } },
+  { "label": "O09 끝 표시", "tool": "doc_rename", "args": { "name": "qa6-end" } },
+  { "label": "탭이 끝 표시를 읽을 때까지", "sleep": 2000 }
+]

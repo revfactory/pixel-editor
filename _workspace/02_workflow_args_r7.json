@@ -1,0 +1,85 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "planRevision": 6,
+  "maxFixRounds": 2,
+  "maxGateFixRounds": 1,
+  "fallbackAgentTypes": false,
+  "waves": [
+    {
+      "id": "R6-W1",
+      "title": "개정 6: 계약 변경 타입·테스트 오류 해소와 실시간 안전 기초(훅 버전 3, 도구 도우미, 파일 액션 자동화 모드, 브리지 대기·옮기기 확인)",
+      "items": [
+        {
+          "id": "fix-hook-v3",
+          "title": "훅 버전 3: 요약에 알림 번호·자동 저장 배너 상태, 활성 획이 있을 때 stroke·drawPixelMap 거부, loadProject markDirty, 팔레트 이름 줄기(N4)",
+          "owns": [
+            "src/debug/hook.ts",
+            "src/debug/hook.test.ts",
+            "src/debug/hook-mcp.test.ts"
+          ],
+          "depends_on": [
+            "debug-hook-mcp",
+            "fix-io-filenames",
+            "io-project-palette"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R6-W2",
+      "title": "개정 6: 브라우저 조립과 MCP 도구 묶음 수정",
+      "items": [
+        {
+          "id": "fix-app-main-automation",
+          "title": "브라우저 조립: 훅에 대화상자 없는 자동화 디스패처·배너 상태 연결, 브리지에 isBusy, 배너 닫을 때 saveNow",
+          "owns": [
+            "src/main.ts",
+            "src/app/app.test.ts"
+          ],
+          "depends_on": [
+            "app-main",
+            "app-main-mcp-bridge",
+            "fix-file-actions-quiet",
+            "fix-hook-v3",
+            "fix-live-busy-transfer",
+            "ui-input"
+          ]
+        },
+        {
+          "id": "fix-tools-doc",
+          "title": "문서 도구: 대상 변경 알림 통일, editor_target discard, autosave_resolve 배너 확인, 실행 취소 결과에 선택·활성 레이어·프레임, doc_new 팔레트 중복 제거",
+          "owns": [
+            "src/mcp/tools-doc.ts",
+            "src/mcp/tools-doc.test.ts"
+          ],
+          "depends_on": [
+            "tools-doc",
+            "fix-mcp-tool-kit",
+            "fix-live-busy-transfer",
+            "mcp-headless",
+            "mcp-files",
+            "fix-hook-v3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R6-W3",
+      "title": "개정 6: README 안내",
+      "items": [
+        {
+          "id": "fix-readme-mcp-r6",
+          "title": "README MCP 안내 개정 6: 실시간 공동 편집 규칙(사람 획 대기 8초, 자동 저장 배너, 옮기기 discard, 실행 취소 범위)",
+          "owns": [
+            "README.md"
+          ],
+          "depends_on": [
+            "readme-mcp",
+            "fix-app-main-automation",
+            "fix-tools-doc"
+          ]
+        }
+      ]
+    }
+  ]
+}

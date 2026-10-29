@@ -1,0 +1,12 @@
+[
+  { "label": "실시간 연결 대기", "until": { "tool": "editor_status", "args": {}, "match": "\"current\":\\s*\"live\"", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "M01 새 문서", "tool": "doc_new", "args": { "width": 16, "height": 16, "name": "qa-mid", "discard": true } },
+  { "label": "사람 획 시작 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa-stroking", "timeoutMs": 20000, "intervalMs": 200 } },
+  { "label": "M02 획 도중 격자 그리기", "tool": "draw_pixel_map", "args": { "rows": ["KK", "KK"], "legend": { "K": "#c808f8" }, "x": 12, "y": 12 } },
+  { "label": "사람 획 끝 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa-stroke-done", "timeoutMs": 20000, "intervalMs": 200 } },
+  { "label": "M03 셀 읽기", "tool": "read_pixel_map", "args": {} },
+  { "label": "M04 상태", "tool": "editor_status", "args": {} },
+  { "label": "M05 실행 취소 1", "tool": "edit_undo", "args": {} },
+  { "label": "M06 셀 읽기", "tool": "read_pixel_map", "args": {} },
+  { "label": "M07 끝 표시", "tool": "doc_rename", "args": { "name": "qa-done" } }
+]

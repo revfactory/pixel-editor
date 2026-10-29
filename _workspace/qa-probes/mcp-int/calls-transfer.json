@@ -1,0 +1,16 @@
+[
+  { "label": "실시간 연결 대기", "until": { "tool": "editor_status", "args": {}, "match": "\"current\":\\s*\"live\"", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "사람 편집 대기", "until": { "tool": "editor_status", "args": {}, "match": "qa-user-drew", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "T01 탭 상태", "tool": "editor_status", "args": {} },
+  { "label": "T02 헤드리스로", "tool": "editor_target", "args": { "mode": "headless" } },
+  { "label": "T03 헤드리스 새 문서", "tool": "doc_new", "args": { "width": 8, "height": 8, "name": "claude-sprite", "discard": true } },
+  { "label": "T04 헤드리스 그리기", "tool": "draw_pixel_map", "args": { "rows": ["KK"], "legend": { "K": "#08f8f8" } } },
+  { "label": "T05 탭이 dirty일 때 doc_new 거부 비교용", "tool": "editor_target", "args": { "mode": "auto" } },
+  { "label": "T06 doc_new는 dirty 탭에서 거부", "tool": "doc_new", "args": { "width": 8, "height": 8 }, "expectError": true },
+  { "label": "T07 헤드리스 고정", "tool": "editor_target", "args": { "mode": "headless" } },
+  { "label": "T08 live로 옮기기", "tool": "editor_target", "args": { "mode": "live", "transfer": true } },
+  { "label": "T09 탭 상태", "tool": "editor_status", "args": {} },
+  { "label": "T10 실행 취소 시도", "tool": "edit_undo", "args": {}, "expectError": true },
+  { "label": "T11 끝 표시", "tool": "notice_set", "args": { "op": "show", "text": "qa-transfer-done" } },
+  { "label": "대기", "sleep": 2500 }
+]

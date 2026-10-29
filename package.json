@@ -8,15 +8,21 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run src/"
+    "test": "vitest run src/",
+    "mcp": "TSX_DISABLE_CACHE=1 node --import tsx src/mcp/server.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
     "vitest": "^5.0.4"
   },
   "dependencies": {
-    "fast-png": "^8.0.0"
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fast-png": "^8.0.0",
+    "ws": "^8.22.0",
+    "zod": "^4.6.7"
   }
 }

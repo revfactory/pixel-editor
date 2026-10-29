@@ -1,7 +1,9 @@
 // 개발 모드 디버그 훅(window.__pxe). 조립 코드(main.ts)가 import.meta.env.DEV일 때만 동적 import로 설치한다.
-// QA·UX 자동화가 상태를 읽고 시나리오를 준비하는 데 쓴다. 문서 변경은 실제 도구와 액션 경로로만 하고
-// 셀 버퍼를 직접 쓰지 않는다. 그래야 자동화가 확인한 결과가 사용자가 마우스로 만든 결과와 같다.
+// QA·UX 자동화가 상태를 읽고 시나리오를 준비하는 데 쓴다. 문서 변경은 실제 도구·액션·히스토리 트랜잭션 경로로만 한다.
+// 그래야 자동화가 확인한 결과가 사용자가 마우스로 만든 결과와 같고 실행 취소에도 들어간다.
 // 전역 객체는 직접 참조하지 않고 install의 target에만 붙인다(Node 테스트에서 일반 객체로 검사한다).
+// (버전 2) MCP 서버의 헤드리스 대상(Node)도 이 훅을 설치해 쓰므로 DOM·캔버스·import.meta를 쓰지 않는다.
+// (버전 3) stroke·drawPixelMap은 사람이 긋는 중인 획이 있으면 거부한다. 새 트랜잭션을 열면 히스토리가 그 획을 조용히 취소하기 때문이다(N7).
 import { bufferApi } from '../core/buffer';
 import { colorApi } from '../core/color';
 import { compositeApi } from '../core/composite';
@@ -10,7 +12,6 @@ import type {
   Action,
   ActionResult,
   ActionType,
-  Cel,
   EditorState,
   HexColor,
   Layer,
@@ -23,20 +24,33 @@ import type {
 } from '../core/types';
 import { base64Api } from '../io/base64';
 import { exportApi } from '../io/export';
+import { fileNameApi } from '../io/filename';
 import { paletteFilesApi } from '../io/palette-files';
 import { projectApi } from '../io/project';
 import type { AsepriteSheetJson, SpriteSheetOptions } from '../io/types';
 import { viewportApi } from '../render/viewport';
 import type { PointerInput } from '../tools/types';
-import { DEBUG_RUN_BLOCKED_TYPES } from './types';
+import { drawPixelMap as drawPixelMapImpl, readPixelMap as readPixelMapImpl } from './pixel-map';
+import type { ResolvedCel } from './pixel-map';
+import { previewImage as previewImageImpl } from './preview-image';
+import { DEBUG_AUTOSAVE_NONE, DEBUG_RUN_BLOCKED_TYPES, HOOK_STROKE_ACTIVE_MESSAGE, PXE_HOOK_VERSION } from './types';
 import type {
   AlphaStats,
   CelRef,
   DebugApi,
+  DebugAutosave,
   DebugDeps,
   DebugSummary,
   DebugTarget,
+  LoadProjectOptions,
+  PixelMapDrawInput,
+  PixelMapDrawResult,
+  PixelMapReadOptions,
+  PixelMapReadResult,
+  PreviewImage,
+  PreviewImageOptions,
   PxeDebugApi,
+  SaveProjectOptions,
   StrokeOptions,
 } from './types';
 
@@ -97,12 +111,6 @@ function isIntPoint(p: unknown): p is Point {
     Number.isInteger(p.x) &&
     Number.isInteger(p.y)
   );
-}
-
-interface ResolvedCel {
-  readonly layer: Layer;
-  readonly frameIndex: number;
-  readonly cel: Cel;
 }
 
 /** 셀 지정 해석. 잘못된 지정이면 이유 문구(getPixel은 null로, 나머지는 Error로 바꾼다) */
@@ -175,6 +183,18 @@ function createDebugApi(deps: DebugDeps): PxeDebugApi {
     return r;
   }
 
+  /** 사람이 화면에서 긋는 중인 획(활성 트랜잭션)이 있는지. history는 문서를 바꾸면 새 객체라 매번 getter로 읽는다 */
+  function strokeActive(): boolean {
+    return deps.store.history.activeTransaction() !== null;
+  }
+
+  function autosaveState(): DebugAutosave {
+    if (deps.autosave === undefined) return { ...DEBUG_AUTOSAVE_NONE };
+    const a = deps.autosave();
+    // 자동화가 돌려받은 객체를 고쳐도 조립 코드의 값이 바뀌지 않게 필드만 옮긴다
+    return { bannerVisible: a.bannerVisible, savedAt: a.savedAt };
+  }
+
   function frameOrThrow(frame: number | undefined): number {
     const s = state();
     const f = frame ?? s.activeFrame;
@@ -188,6 +208,7 @@ function createDebugApi(deps: DebugDeps): PxeDebugApi {
     const s = state();
     const doc = s.doc;
     const bg = s.preview.background;
+    const fx = s.effects;
     return {
       name: doc.name,
       width: doc.width,
@@ -206,6 +227,11 @@ function createDebugApi(deps: DebugDeps): PxeDebugApi {
       selection: s.selection === null ? null : { ...s.selection },
       view: { ...s.view },
       onion: { ...s.onion },
+      effects: {
+        outline: { placement: fx.outline.placement, neighbors: fx.outline.neighbors, color: colorApi.toHex(fx.outline.color) },
+        replace: { from: colorApi.toHex(fx.replace.from), to: colorApi.toHex(fx.replace.to) },
+        scope: fx.scope,
+      },
       preview: {
         playing: s.preview.playing,
         frame: deps.previewFrame(),
@@ -217,6 +243,8 @@ function createDebugApi(deps: DebugDeps): PxeDebugApi {
       dirty: s.dirty,
       revision: s.revision,
       notice: s.notice === null ? null : s.notice.text,
+      noticeSeq: s.notice === null ? null : s.notice.seq,
+      autosave: autosaveState(),
       hover: s.hover === null ? null : { x: s.hover.x, y: s.hover.y },
     };
   }
@@ -293,6 +321,8 @@ function createDebugApi(deps: DebugDeps): PxeDebugApi {
   }
 
   function stroke(toolId: ToolId, points: readonly Point[], opts?: StrokeOptions): ActionResult {
+    // 다른 검사보다 먼저 본다. 도구 down이 새 트랜잭션을 열면 사람의 획이 알림 없이 사라진다
+    if (strokeActive()) return fail(HOOK_STROKE_ACTIVE_MESSAGE);
     // 자동화가 타입 밖 이름('toString' 등)을 넘겨도 프로토타입 속성을 도구로 읽지 않게 자기 속성만 본다
     const t = Object.prototype.hasOwnProperty.call(deps.tools, toolId) ? deps.tools[toolId] : undefined;
     if (t === undefined) return fail(`알 수 없는 도구입니다: ${String(toolId)}`);
@@ -347,7 +377,8 @@ function createDebugApi(deps: DebugDeps): PxeDebugApi {
     // 형식 문자열이 틀리면 format()이 gpl로 처리해 버리므로 먼저 막는다
     if (!PALETTE_FORMATS.includes(format)) throw new Error(`알 수 없는 팔레트 형식입니다: ${String(format)}`);
     const doc = state().doc;
-    return paletteFilesApi.format(doc.palette, format, doc.name);
+    // 화면의 palette.export와 같은 줄기를 쓴다. 문서 이름의 '/'·':'가 Name: 줄에 그대로 들어가지 않게 한다(N4)
+    return paletteFilesApi.format(doc.palette, format, fileNameApi.stem(doc.name));
   }
 
   function loadPalette(text: string, format: PaletteFormat): ActionResult {
@@ -360,20 +391,40 @@ function createDebugApi(deps: DebugDeps): PxeDebugApi {
     return syncResult(deps.dispatch({ type: 'palette.set', colors: parsed.colors }));
   }
 
-  function saveProject(): string {
-    // 파일로 내려받지 않으므로 markSaved를 부르지 않는다(dirty를 그대로 둔다)
-    return projectApi.serialize(state().doc);
+  function saveProject(opts?: SaveProjectOptions): string {
+    // 기본은 상태를 바꾸지 않는다(파일로 쓰지 않았을 수 있다). MCP가 파일에 실제로 쓴 뒤에만 markSaved: true로 부른다
+    const text = projectApi.serialize(state().doc);
+    if (opts?.markSaved === true) deps.store.markSaved();
+    return text;
   }
 
-  function loadProject(text: string): ActionResult {
+  function loadProject(text: string, opts?: LoadProjectOptions): ActionResult {
     if (typeof text !== 'string') return fail('프로젝트 파일 텍스트가 문자열이 아닙니다.');
     const parsed = projectApi.parse(text);
     if (!parsed.ok) return fail(parsed.error);
-    return syncResult(deps.dispatch({ type: 'document.replace', doc: parsed.doc }));
+    const r = syncResult(deps.dispatch({ type: 'document.replace', doc: parsed.doc }));
+    // document.replace는 dirty를 false로 둔다. 파일에서 읽지 않은 문서(MCP 대상 옮기기)는 저장 안 됨으로 남겨야
+    // 탭을 닫을 때 자동 저장·저장 안내가 그 작업을 놓치지 않는다
+    if (r.ok && opts?.markDirty === true) deps.store.markDirty();
+    return r;
+  }
+
+  function drawPixelMap(input: PixelMapDrawInput, at?: CelRef): PixelMapDrawResult {
+    // 입력 검사보다 먼저 본다(계약). 칠하기가 beginTransaction을 부르면 사람의 획이 취소된다
+    if (strokeActive()) return { ok: false, message: HOOK_STROKE_ACTIVE_MESSAGE, changed: 0 };
+    return drawPixelMapImpl(deps.store, resolveCel, input, at);
+  }
+
+  function readPixelMap(opts?: PixelMapReadOptions): PixelMapReadResult {
+    return readPixelMapImpl(state(), resolveCel, opts);
+  }
+
+  function previewImage(opts?: PreviewImageOptions): PreviewImage {
+    return previewImageImpl(state(), resolveCel, opts);
   }
 
   return {
-    version: 1,
+    version: PXE_HOOK_VERSION,
     summary,
     getPixel,
     getCompositePixel,
@@ -390,6 +441,9 @@ function createDebugApi(deps: DebugDeps): PxeDebugApi {
     loadPalette,
     saveProject,
     loadProject,
+    drawPixelMap,
+    readPixelMap,
+    previewImage,
   };
 }
 

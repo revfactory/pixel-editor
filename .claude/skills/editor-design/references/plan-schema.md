@@ -59,7 +59,7 @@
 | `features` | 예 | 명세의 기능 목록. `priority`는 `MVP`, `next`, `later` 중 하나. `MVP` 기능은 `items`가 1개 이상이어야 하고, 적힌 항목 ID가 계획 안에 있어야 한다 |
 | `waves[].id` | 예 | 계획 전체에서 고유. 실행 순서는 배열 순서다 |
 | `items[].id` | 예 | 계획 전체에서 고유. 영문 소문자, 숫자, `-`만 쓴다. 워크플로 로그와 빌드 상태 기록의 키로 쓰인다 |
-| `items[].module` | 예 | `core`, `tools`, `render`, `io`, `ui`, `debug`, `app` 중 하나 |
+| `items[].module` | 예 | `core`, `tools`, `render`, `io`, `ui`, `debug`, `app`, `mcp` 중 하나 |
 | `items[].owns` | 예 | 이 항목이 만들거나 고칠 파일. 프로젝트 루트 기준 상대 경로. 같은 웨이브의 다른 항목과 겹치면 안 된다 |
 | `items[].reads` | 아니요 | 읽기만 하는 파일. 구현 담당이 먼저 읽을 목록이다. 같은 웨이브 다른 항목의 `owns` 파일은 넣을 수 없다(동시에 만들어지는 중이라 읽을 수 없다). 앞 웨이브 항목의 파일이면 그 항목을 `depends_on`에 넣는다 |
 | `items[].depends_on` | 예 | 먼저 통과해야 하는 항목 ID. 반드시 앞 웨이브의 항목이어야 한다 |

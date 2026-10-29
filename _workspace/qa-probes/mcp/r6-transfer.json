@@ -1,0 +1,17 @@
+[
+  { "label": "실시간 연결 대기", "until": { "tool": "editor_status", "args": {}, "match": "\"current\":\\s*\"live\"", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "사람 편집 대기", "until": { "tool": "editor_status", "args": {}, "match": "r6-user-drew", "timeoutMs": 30000, "intervalMs": 300 } },
+  { "label": "T01 헤드리스로", "tool": "editor_target", "args": { "mode": "headless" } },
+  { "label": "T02 헤드리스 새 문서", "tool": "doc_new", "args": { "width": 8, "height": 8, "name": "claude-sprite", "discard": true } },
+  { "label": "T03 헤드리스 그리기", "tool": "draw_pixel_map", "args": { "rows": ["KK"], "legend": { "K": "#08f8f8" } } },
+  { "label": "T04 dirty 탭으로 옮기기(거부)", "tool": "editor_target", "args": { "mode": "live", "transfer": true }, "expectError": true },
+  { "label": "T05 모드 그대로", "tool": "editor_status", "args": {} },
+  { "label": "T06 탭으로(옮기지 않음)", "tool": "editor_target", "args": { "mode": "auto" } },
+  { "label": "T07 거부 확인 표시", "tool": "notice_set", "args": { "op": "show", "text": "r6-T-refused" } },
+  { "label": "탭이 표시를 읽을 때까지", "sleep": 1500 },
+  { "label": "T08 헤드리스로", "tool": "editor_target", "args": { "mode": "headless" } },
+  { "label": "T09 discard로 옮기기", "tool": "editor_target", "args": { "mode": "live", "transfer": true, "discard": true } },
+  { "label": "T10 탭 상태", "tool": "editor_status", "args": {} },
+  { "label": "T11 끝 표시", "tool": "notice_set", "args": { "op": "show", "text": "r6-T-done" } },
+  { "label": "탭이 끝 표시를 읽을 때까지", "sleep": 2500 }
+]

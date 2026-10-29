@@ -1,0 +1,252 @@
+{
+  "planPath": "_workspace/01_architect_plan.json",
+  "planRevision": 5,
+  "maxFixRounds": 2,
+  "maxGateFixRounds": 1,
+  "fallbackAgentTypes": false,
+  "waves": [
+    {
+      "id": "R5-W1",
+      "title": "개정 5: 훅 버전 2와 MCP 기초(계약 변경 타입 오류 해소, 파일 제한, 브리지 서버·클라이언트, 도구 도우미)",
+      "items": [
+        {
+          "id": "debug-hook-mcp",
+          "title": "디버그 훅 버전 2: 화소 격자 그리기·읽기, 미리보기 이미지, 효과 요약, 저장 표시(MCP 공통 기능. 계약 변경으로 생긴 타입 오류 해소)",
+          "owns": [
+            "src/debug/hook.ts",
+            "src/debug/pixel-map.ts",
+            "src/debug/preview-image.ts",
+            "src/debug/hook.test.ts",
+            "src/debug/hook-mcp.test.ts"
+          ],
+          "depends_on": [
+            "debug-hook",
+            "core-actions",
+            "core-foundation",
+            "core-document",
+            "io-png",
+            "core-commands-store"
+          ]
+        },
+        {
+          "id": "mcp-files",
+          "title": "MCP 파일 입출력: 프로젝트 폴더 안으로 제한한 경로 해석·덮어쓰기 검사·쓰기·읽기",
+          "owns": [
+            "src/mcp/files.ts",
+            "src/mcp/files.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "mcp-bridge-server",
+          "title": "MCP 브리지 서버: 127.0.0.1 HTTP 상태 경로와 WebSocket, 탭 목록, 요청·응답·시간 제한, 포트 사용 중 처리",
+          "owns": [
+            "src/mcp/bridge-server.ts",
+            "src/mcp/bridge-server.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "debug-bridge-client",
+          "title": "브라우저 브리지 클라이언트: 상태 경로 조회 후 WebSocket 접속, 훅 함수 대행, 재접속, 연결 표시",
+          "owns": [
+            "src/debug/bridge-client.ts",
+            "src/debug/bridge-client.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "mcp-tool-kit",
+          "title": "MCP 도구 공통 도우미: 입력 스키마 조각(색·레이어·프레임·경로), 결과·오류·이미지 결과, 범위 오류 문구",
+          "owns": [
+            "src/mcp/tool-kit.ts",
+            "src/mcp/tool-kit.test.ts"
+          ],
+          "depends_on": [
+            "core-foundation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R5-W2",
+      "title": "개정 5: 헤드리스 대상·대상 고르기·브라우저 조립",
+      "items": [
+        {
+          "id": "mcp-headless",
+          "title": "MCP 헤드리스 대상: Node에서 저장소·도구·훅을 조립한 에디터 엔진과 EditorTarget 감싸기",
+          "owns": [
+            "src/mcp/headless.ts",
+            "src/mcp/headless.test.ts"
+          ],
+          "depends_on": [
+            "debug-hook-mcp",
+            "app-main",
+            "core-commands-store",
+            "core-actions",
+            "core-document"
+          ]
+        },
+        {
+          "id": "mcp-router",
+          "title": "MCP 대상 고르기: auto·headless·live 모드, 대상 바뀜 알림, 상태 이유 문구, 문서 옮기기",
+          "owns": [
+            "src/mcp/router.ts",
+            "src/mcp/router.test.ts"
+          ],
+          "depends_on": []
+        },
+        {
+          "id": "app-main-mcp-bridge",
+          "title": "브라우저 조립: 개발 모드 브리지 클라이언트 시작·연결 표시(main.ts), Vite 브리지 상태 경로 플러그인",
+          "owns": [
+            "src/main.ts",
+            "vite.config.ts",
+            "src/mcp/dev-status.ts",
+            "src/mcp/dev-status.test.ts"
+          ],
+          "depends_on": [
+            "app-main",
+            "debug-bridge-client",
+            "mcp-bridge-server",
+            "debug-hook-mcp",
+            "ui-shell"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R5-W3",
+      "title": "개정 5: MCP 도구 묶음(문서·그리기·구조·읽기·파일)",
+      "items": [
+        {
+          "id": "tools-doc",
+          "title": "MCP 도구 묶음 doc: editor_status, editor_target, doc_new, doc_rename, edit_undo, edit_redo, notice_set, autosave_resolve",
+          "owns": [
+            "src/mcp/tools-doc.ts",
+            "src/mcp/tools-doc.test.ts"
+          ],
+          "depends_on": [
+            "mcp-tool-kit",
+            "mcp-headless",
+            "mcp-router",
+            "mcp-files",
+            "debug-hook-mcp",
+            "core-actions"
+          ]
+        },
+        {
+          "id": "tools-draw",
+          "title": "MCP 도구 묶음 draw: draw_pixel_map, draw_stroke, selection_edit, effect_outline, effect_replace_color, color_set, tool_set",
+          "owns": [
+            "src/mcp/tools-draw.ts",
+            "src/mcp/tools-draw.test.ts"
+          ],
+          "depends_on": [
+            "mcp-tool-kit",
+            "mcp-headless",
+            "mcp-router",
+            "mcp-files",
+            "debug-hook-mcp",
+            "core-actions",
+            "tools-shape-select"
+          ]
+        },
+        {
+          "id": "tools-struct",
+          "title": "MCP 도구 묶음 struct: layer_edit, frame_edit, palette_edit, view_set, onion_set, preview_set",
+          "owns": [
+            "src/mcp/tools-struct.ts",
+            "src/mcp/tools-struct.test.ts"
+          ],
+          "depends_on": [
+            "mcp-tool-kit",
+            "mcp-headless",
+            "mcp-router",
+            "mcp-files",
+            "debug-hook-mcp",
+            "core-actions"
+          ]
+        },
+        {
+          "id": "tools-read",
+          "title": "MCP 도구 묶음 read: read_pixel_map, pixel_read, cel_inspect, view_image(읽기 전용)",
+          "owns": [
+            "src/mcp/tools-read.ts",
+            "src/mcp/tools-read.test.ts"
+          ],
+          "depends_on": [
+            "mcp-tool-kit",
+            "mcp-headless",
+            "mcp-router",
+            "mcp-files",
+            "debug-hook-mcp",
+            "core-actions",
+            "io-png"
+          ]
+        },
+        {
+          "id": "tools-file",
+          "title": "MCP 도구 묶음 file: project_save, project_open, export_png, export_sheet, palette_save, palette_load(경로 제한·덮어쓰기 보호)",
+          "owns": [
+            "src/mcp/tools-file.ts",
+            "src/mcp/tools-file.test.ts"
+          ],
+          "depends_on": [
+            "mcp-tool-kit",
+            "mcp-headless",
+            "mcp-router",
+            "mcp-files",
+            "debug-hook-mcp",
+            "core-actions",
+            "io-png",
+            "core-foundation",
+            "io-export",
+            "io-project-palette"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R5-W4",
+      "title": "개정 5: MCP 서버 조립(stdio 진입점, 실시간 연결 통합)과 README 사용 안내",
+      "items": [
+        {
+          "id": "mcp-server",
+          "title": "MCP 서버 조립과 실행: create-server(도구 31개·안내문), runtime(stdio·브리지·종료), server.ts 진입점, 헤드리스·실시간 통합 테스트",
+          "owns": [
+            "src/mcp/create-server.ts",
+            "src/mcp/runtime.ts",
+            "src/mcp/server.ts",
+            "src/mcp/server.test.ts",
+            "src/mcp/live.test.ts"
+          ],
+          "depends_on": [
+            "tools-doc",
+            "tools-draw",
+            "tools-struct",
+            "tools-read",
+            "tools-file",
+            "mcp-router",
+            "mcp-headless",
+            "mcp-bridge-server",
+            "mcp-files",
+            "mcp-tool-kit",
+            "debug-bridge-client",
+            "io-png"
+          ]
+        },
+        {
+          "id": "readme-mcp",
+          "title": "README에 Claude Code(MCP) 사용 절 추가: 승인·/mcp 확인·실시간 연결·도구 개요·환경 변수·문제 해결",
+          "owns": [
+            "README.md"
+          ],
+          "depends_on": [
+            "app-main-mcp-bridge"
+          ]
+        }
+      ]
+    }
+  ]
+}

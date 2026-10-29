@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "pixel-editor": {
+      "command": "node",
+      "args": ["--import", "tsx", "src/mcp/server.ts"],
+      "env": { "TSX_DISABLE_CACHE": "1" }
+    }
+  }
+}

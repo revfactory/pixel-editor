@@ -26,7 +26,7 @@ try {
   process.exit(1);
 }
 
-const MODULES = new Set(['core', 'tools', 'render', 'io', 'ui', 'debug', 'app']);
+const MODULES = new Set(['core', 'tools', 'render', 'io', 'ui', 'debug', 'app', 'mcp']);
 const TEST_REQUIRED = new Set(['core', 'io', 'tools']);
 const PRIORITIES = new Set(['MVP', 'next', 'later']);
 const ID_RE = /^[a-z0-9][a-z0-9-]*$/;

@@ -18,7 +18,7 @@ import { createEllipseTool, createLineTool, createRectTool } from '../tools/shap
 import type { PointerInput, Tool, ToolContext, ToolRegistry } from '../tools/types';
 import type { Dispatch } from '../ui/types';
 import { debugApi } from './hook';
-import { DEBUG_RUN_BLOCKED_TYPES } from './types';
+import { DEBUG_RUN_BLOCKED_TYPES, PXE_HOOK_VERSION } from './types';
 import type { CelRef, DebugTarget, PxeDebugApi } from './types';
 
 // ASCII 격자 범례. 기대 격자는 손으로 적고, 결과는 훅의 getPixel로 읽어 같은 문자로 바꿔 비교한다.
@@ -168,10 +168,10 @@ function setup(doc: PixelDocument = documentApi.create({ width: 32, height: 32 }
 // ─────────────────────────────────────────────────────────────
 
 describe('debugApi.install', () => {
-  it('install 뒤 target.__pxe.version은 1이고 PxeDebugApi의 모든 함수(summary, getPixel, getCompositePixel, celHash, celCopy, alphaStats, colorCounts, pixelToClient, run, stroke, exportPng, exportSheet, savePalette, loadPalette, saveProject, loadProject)가 있다', () => {
+  it('install 뒤 target.__pxe.version은 PXE_HOOK_VERSION(버전 3)이고 PxeDebugApi의 모든 함수(summary, getPixel, getCompositePixel, celHash, celCopy, alphaStats, colorCounts, pixelToClient, run, stroke, exportPng, exportSheet, savePalette, loadPalette, saveProject, loadProject, drawPixelMap, readPixelMap, previewImage)가 있다', () => {
     const { api, target } = setup();
     expect(target.__pxe).toBe(api);
-    expect(target.__pxe?.version).toBe(1);
+    expect(target.__pxe?.version).toBe(PXE_HOOK_VERSION);
     const fns = {
       summary: target.__pxe?.summary,
       getPixel: target.__pxe?.getPixel,
@@ -189,8 +189,11 @@ describe('debugApi.install', () => {
       loadPalette: target.__pxe?.loadPalette,
       saveProject: target.__pxe?.saveProject,
       loadProject: target.__pxe?.loadProject,
+      drawPixelMap: target.__pxe?.drawPixelMap,
+      readPixelMap: target.__pxe?.readPixelMap,
+      previewImage: target.__pxe?.previewImage,
     };
-    expect(Object.keys(fns)).toHaveLength(16);
+    expect(Object.keys(fns)).toHaveLength(19);
     for (const [name, fn] of Object.entries(fns)) {
       expect(typeof fn, name).toBe('function');
     }

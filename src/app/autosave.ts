@@ -91,6 +91,19 @@ function start(
       // 획 도중에 썼다면 그 획이 취소될 수 있으므로 획이 끝난 뒤 커밋된 상태로 한 번 더 쓴다
       if (inTransaction()) schedule();
     },
+    saveNow(): void {
+      if (stopped) return;
+      // 대기 중인 저장은 지금 쓰는 기록에 포함되므로 다시 쓰지 않게 지운다
+      cancelTimer();
+      // flush와 달리 기다릴 수 있는 시점(배너를 닫을 때)에 부르므로 커밋하지 않은 화소를 쓰지 않는다.
+      // 획이 끝난 뒤 다시 시도할 때 그 시점 문서를 쓴다
+      if (inTransaction()) {
+        schedule();
+        return;
+      }
+      // 배너가 떠 있는 동안 지나간 변경은 revision 비교로 알 수 없으므로 비교 없이 쓴다
+      write();
+    },
     stop(): void {
       if (stopped) return;
       stopped = true;
